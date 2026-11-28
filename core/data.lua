@@ -321,7 +321,9 @@ local function cop_path(first, last, nib)
         if not data.COP_PATHS then return nil, true end
         local v = ctx.current_val
         if v and v >= 578 then return 'completed', false end
-        if v == 530 then
+        -- the line moves inside a mission (CoP 8-4 Dawn read 844), so every value the card resolves to Three Paths (530 up to the first
+        -- path id) is Three Paths, not only 530 itself
+        if v and v >= 530 and v < 540 then
             local d = cop_nibble(ctx.cop_progress, nib)
             if d and first + d >= last then return 'completed', false end
             return 'active', false

@@ -7,6 +7,8 @@
 -- here you go." as Mysteries of Beadeaux I's 91, so the line proves nothing and is left out); key item id from
 -- res/key_items.lua (47). The kill bullet (Go'Bhu Gascon, Quadav Augury Shell drop) can only be seen as an item gain,
 -- which is no proof, so it is a note on the hand-in. Not repeatable (page meta).
+-- The key item is given at the trade but the quest completes when event 92 ends, so a disconnect mid-cutscene can show the strip
+-- complete (the held key item) while the card still says active.
 return {
     title = 'Mysteries of Beadeaux II',
     completes = 's3',

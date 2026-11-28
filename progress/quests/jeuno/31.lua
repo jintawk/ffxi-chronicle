@@ -8,6 +8,8 @@
 -- is a drop to hunt, so it is a note on the trade. Not repeatable.
 -- Sattal-Mansal 92 (Mysteries of Beadeaux II) says the identical line (#7720), so the line counts only once the accepted bit was seen
 -- (after = 's1'). The Quadav Charm going (item 495) is left out: The Rescue takes a Quadav Charm too (Beadeaux door _43b).
+-- The key item is given at the trade but the quest completes when event 91 ends, so a disconnect mid-cutscene can show the strip
+-- complete (the held key item) while the card still says active.
 return {
     title = 'Mysteries of Beadeaux I',
     completes = 's3',

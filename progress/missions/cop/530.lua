@@ -14,7 +14,10 @@
 -- Cid cutscene bullets and the Chipmy-Popmy / Out of the Depths / squire quest pointers (conditional or no signal: plain bullets), the
 -- indented bullets (never steps) and the travel and maze bullets (notes on the step they lead into). Flames for the Dead is the
 -- indented fight under bullet 10, so bullet 10 ticks on its win (word value 9). Notes in the "Note: speak with Cid" style stay plain bullets.
--- The single path pages 540, 550 and 560 use the same matchers.
+-- The single path pages 540, 550 and 560 use the same matchers, except their group starts (see 540.lua).
+-- The cop line can move inside a mission (8-4 Dawn read 844), so `known`, the group starts and m1 are ranges up to the first path id (539).
+-- A value above a range matches as inferred (behind it): the groups open at any later value too, where the card already shows
+-- Three Paths completed and so fills the whole strip.
 -- Trust bullet left plain: the learned line is not in client scripts or LandSandBoat text.
 return {
     title = 'Three Paths',

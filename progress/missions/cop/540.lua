@@ -5,11 +5,26 @@
 -- The battlefield win (word value 9, at bullet 9), the Gold Key farm, the "other 2 paths" cutscene and the One Good Deed pointer have no
 -- signal of their own and stay plain bullets or notes.
 
+-- The cop line can move inside a mission (8-4 Dawn read 844), so the group starts at every value the card reads as Three Paths, 530 to
+-- 539, each named with `eq`: a `max` also matches every later value (as inferred, behind it), and at 540 to 577 the card reads these
+-- pages by the path's own id range, so an open group there put a Next line under a card saying not started. `known` keeps its range,
+-- whose later values only make the steps known, which nothing draws.
 return {
     title = 'Past Sins',
     completes = 's13',
     known = {{t = 'mission', line = 'cop', min = 530, max = 539}},
-    groups = {main = {start = {{t = 'mission', line = 'cop', min = 530, max = 539, completed = false, why = 'mission line: current mission = Three Paths'}}}},
+    groups = {main = {start = {
+        {t = 'mission', line = 'cop', eq = 530, completed = false, why = 'mission line: current mission = Three Paths'},
+        {t = 'mission', line = 'cop', eq = 531, completed = false, why = 'mission line: current mission = Three Paths'},
+        {t = 'mission', line = 'cop', eq = 532, completed = false, why = 'mission line: current mission = Three Paths'},
+        {t = 'mission', line = 'cop', eq = 533, completed = false, why = 'mission line: current mission = Three Paths'},
+        {t = 'mission', line = 'cop', eq = 534, completed = false, why = 'mission line: current mission = Three Paths'},
+        {t = 'mission', line = 'cop', eq = 535, completed = false, why = 'mission line: current mission = Three Paths'},
+        {t = 'mission', line = 'cop', eq = 536, completed = false, why = 'mission line: current mission = Three Paths'},
+        {t = 'mission', line = 'cop', eq = 537, completed = false, why = 'mission line: current mission = Three Paths'},
+        {t = 'mission', line = 'cop', eq = 538, completed = false, why = 'mission line: current mission = Three Paths'},
+        {t = 'mission', line = 'cop', eq = 539, completed = false, why = 'mission line: current mission = Three Paths'},
+    }}},
     steps = {
         {id = 's2', at = {n = 2, fp = 'talk to despachiaire at the tavnazian'},
          done = {
