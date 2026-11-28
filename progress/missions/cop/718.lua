@@ -8,7 +8,7 @@
 return {
     title = 'Flames in the Darkness',
     completes = 's4',
-    known = {{t = 'mission', line = 'cop', eq = 718}},
+    known = {{t = 'mission', line = 'cop', min = 718, max = 727}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'make your way toward the north'},
          done = {

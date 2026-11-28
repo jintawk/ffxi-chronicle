@@ -9,7 +9,7 @@
 return {
     title = 'Sheltering Doubt',
     completes = 's4',
-    known = {{t = 'mission', line = 'cop', eq = 368}},
+    known = {{t = 'mission', line = 'cop', min = 368, max = 417}},
     steps = {
         {id = 's2', at = {n = 2, fp = 'zone into tavnazian safehold home point'},
          done = {

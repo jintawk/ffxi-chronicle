@@ -7,7 +7,7 @@
 return {
     title = 'An Invitation West',
     completes = 's3',
-    known = {{t = 'mission', line = 'cop', eq = 138}},
+    known = {{t = 'mission', line = 'cop', min = 138, max = 217}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'after clearing all three promyvions you'},
          done = {

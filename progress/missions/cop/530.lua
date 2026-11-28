@@ -19,17 +19,17 @@
 return {
     title = 'Three Paths',
     completes = 'm2',
-    known = {{t = 'mission', line = 'cop', eq = 530}},
+    known = {{t = 'mission', line = 'cop', min = 530, max = 539}},
     groups = {
-        main = {start = {{t = 'mission', line = 'cop', eq = 530, completed = false, why = 'mission line: current mission = Three Paths'}}},
-        louverance = {start = {{t = 'mission', line = 'cop', eq = 530, completed = false, why = 'mission line: current mission = Three Paths'}}},
-        tenzen = {start = {{t = 'mission', line = 'cop', eq = 530, completed = false, why = 'mission line: current mission = Three Paths'}}},
-        ulmia = {start = {{t = 'mission', line = 'cop', eq = 530, completed = false, why = 'mission line: current mission = Three Paths'}}},
+        main = {start = {{t = 'mission', line = 'cop', min = 530, max = 539, completed = false, why = 'mission line: current mission = Three Paths'}}},
+        louverance = {start = {{t = 'mission', line = 'cop', min = 530, max = 539, completed = false, why = 'mission line: current mission = Three Paths'}}},
+        tenzen = {start = {{t = 'mission', line = 'cop', min = 530, max = 539, completed = false, why = 'mission line: current mission = Three Paths'}}},
+        ulmia = {start = {{t = 'mission', line = 'cop', min = 530, max = 539, completed = false, why = 'mission line: current mission = Three Paths'}}},
     },
     steps = {
         {id = 'm1', at = {n = 1, fp = 'speak with cid in the metalworks'},
          done = {
-            {t = 'mission', line = 'cop', eq = 530, why = 'mission log: Three Paths is the current mission, or already completed'},
+            {t = 'mission', line = 'cop', min = 530, max = 539, why = 'mission log: Three Paths is the current mission, or already completed'},
             {t = 'chat', re = 'so what are you going to do', why = 'Cid 851 (say #9644): the path menu, plays only while Three Paths is current'},
             {t = 'event', zone = 237, event = 851, why = 'Cid 851: the path menu, plays only while Three Paths is current'},
          }},

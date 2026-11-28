@@ -9,8 +9,8 @@
 return {
     title = 'Where Messengers Gather',
     completes = 's15',
-    known = {{t = 'mission', line = 'cop', eq = 530}},
-    groups = {main = {start = {{t = 'mission', line = 'cop', eq = 530, completed = false, why = 'mission line: current mission = Three Paths'}}}},
+    known = {{t = 'mission', line = 'cop', min = 530, max = 539}},
+    groups = {main = {start = {{t = 'mission', line = 'cop', min = 530, max = 539, completed = false, why = 'mission line: current mission = Three Paths'}}}},
     steps = {
         {id = 's2', at = {n = 2, fp = 'head to southern san d oria'},
          done = {

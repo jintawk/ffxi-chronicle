@@ -12,7 +12,7 @@
 return {
     title = 'One to be Feared',
     completes = 's11',
-    known = {{t = 'mission', line = 'cop', eq = 638}},
+    known = {{t = 'mission', line = 'cop', min = 638, max = 646}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'go to the metalworks and speak'},
          done = {

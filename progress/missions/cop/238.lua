@@ -9,7 +9,7 @@
 return {
     title = 'An Eternal Melody',
     completes = 's3',
-    known = {{t = 'mission', line = 'cop', eq = 238}},
+    known = {{t = 'mission', line = 'cop', min = 238, max = 247}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'head to the north walnut door'},
          done = {

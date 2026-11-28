@@ -19,10 +19,10 @@
 return {
     title = 'The Road Forks',
     completes = 's34',
-    known = {{t = 'mission', line = 'cop', eq = 325}},
+    known = {{t = 'mission', line = 'cop', min = 325, max = 329}},
     groups = {
-        sandoria = {start = {{t = 'mission', line = 'cop', eq = 325, completed = false, why = 'mission line: current mission = The Road Forks'}}},
-        windurst = {start = {{t = 'mission', line = 'cop', eq = 325, completed = false, why = 'mission line: current mission = The Road Forks'}}},
+        sandoria = {start = {{t = 'mission', line = 'cop', min = 325, max = 329, completed = false, why = 'mission line: current mission = The Road Forks'}}},
+        windurst = {start = {{t = 'mission', line = 'cop', min = 325, max = 329, completed = false, why = 'mission line: current mission = The Road Forks'}}},
     },
     steps = {
         -- San d'Oria path (word nibble 0)

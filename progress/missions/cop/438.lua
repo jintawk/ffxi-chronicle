@@ -7,7 +7,7 @@
 return {
     title = 'Slanderous Utterings',
     completes = 's3',
-    known = {{t = 'mission', line = 'cop', eq = 438}},
+    known = {{t = 'mission', line = 'cop', min = 438, max = 446}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'approach despachiaire through the walnut door'},
          done = {

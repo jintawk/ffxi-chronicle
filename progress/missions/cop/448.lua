@@ -10,7 +10,7 @@
 return {
     title = 'The Enduring Tumult of War',
     completes = 's13',
-    known = {{t = 'mission', line = 'cop', eq = 448}},
+    known = {{t = 'mission', line = 'cop', min = 448, max = 517}},
     steps = {
         {id = 's1', kind = 'optional', at = {n = 1, fp = 'optional speak to despachiaire through the'},
          done = {

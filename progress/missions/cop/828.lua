@@ -14,7 +14,7 @@
 return {
     title = 'When Angels Fall',
     completes = 's15',
-    known = {{t = 'mission', line = 'cop', eq = 828}},
+    known = {{t = 'mission', line = 'cop', min = 828, max = 839}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'first check the gate of the'},
          done = {

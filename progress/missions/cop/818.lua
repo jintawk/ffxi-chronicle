@@ -11,12 +11,12 @@
 return {
     title = 'A Fate Decided',
     completes = 's15',
-    known = {{t = 'mission', line = 'cop', eq = 818}},
+    known = {{t = 'mission', line = 'cop', min = 818, max = 827}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'examine the eastern particle gate at'},
          done = {
             {t = 'event', zone = 34, event = 2, why = 'Particle Gate 2: the cutscene that starts the mission (LandSandBoat)'},
-            {t = 'mission', line = 'cop', eq = 818, completed = false, why = 'mission line: current mission = A Fate Decided'},
+            {t = 'mission', line = 'cop', min = 818, max = 827, completed = false, why = 'mission line: current mission = A Fate Decided'},
          }},
         {id = 's2', kind = 'note', with = 's15', at = {n = 2, fp = 'the next section requires you to'}},
         {id = 's3', kind = 'note', with = 's15', at = {n = 3, fp = 'on your way through you will'}},

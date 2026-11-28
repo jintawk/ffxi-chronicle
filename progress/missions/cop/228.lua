@@ -9,7 +9,7 @@
 return {
     title = 'Distant Beliefs',
     completes = 's15',
-    known = {{t = 'mission', line = 'cop', eq = 228}},
+    known = {{t = 'mission', line = 'cop', min = 228, max = 237}},
     steps = {
         {id = 's1', kind = 'note', with = 's7', at = {n = 1, fp = 'check the sewer entrance in tavnazian'}},
         {id = 's3', kind = 'note', with = 's7', at = {n = 3, fp = 'sneak and invisible up and make'}},

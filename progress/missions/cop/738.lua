@@ -13,11 +13,11 @@
 return {
     title = 'Calm Before the Storm',
     completes = 's10',
-    known = {{t = 'mission', line = 'cop', eq = 738}},
+    known = {{t = 'mission', line = 'cop', min = 738, max = 747}},
     groups = {
-        boggelmann = {start = {{t = 'mission', line = 'cop', eq = 738, completed = false, why = 'mission line: current mission = Calm Before the Storm'}}},
-        cryptonberry = {start = {{t = 'mission', line = 'cop', eq = 738, completed = false, why = 'mission line: current mission = Calm Before the Storm'}}},
-        dalham = {start = {{t = 'mission', line = 'cop', eq = 738, completed = false, why = 'mission line: current mission = Calm Before the Storm'}}},
+        boggelmann = {start = {{t = 'mission', line = 'cop', min = 738, max = 747, completed = false, why = 'mission line: current mission = Calm Before the Storm'}}},
+        cryptonberry = {start = {{t = 'mission', line = 'cop', min = 738, max = 747, completed = false, why = 'mission line: current mission = Calm Before the Storm'}}},
+        dalham = {start = {{t = 'mission', line = 'cop', min = 738, max = 747, completed = false, why = 'mission line: current mission = Calm Before the Storm'}}},
     },
     steps = {
         {id = 's1', kind = 'note', with = 's9', at = {n = 1, fp = 'after your conversation with cid you'}},

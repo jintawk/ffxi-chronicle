@@ -7,7 +7,7 @@
 return {
     title = 'The Lost City',
     completes = 's4',
-    known = {{t = 'mission', line = 'cop', eq = 218}},
+    known = {{t = 'mission', line = 'cop', min = 218, max = 227}},
     steps = {
         {id = 's1', kind = 'note', with = 's3', at = {n = 1, fp = 'if you did not get the'}},
         {id = 's2', kind = 'note', with = 's3', at = {n = 2, fp = 'when the cutscene ends make your'}},

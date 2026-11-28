@@ -13,11 +13,14 @@
 -- bullets are optional and proved by the server's learn line (zone text YOU_LEARNED_TRUST). The draft's repeat guess is dropped (the
 -- page says repeatable but LandSandBoat has no repeat run), as are Hinaree 757 / 758, the Uleguerand zone-in 17 and the other side
 -- cutscenes, and bullets 21 to 26 stay plain bullets.
+-- The retail line moves inside the mission (844 was read after the Tear of Altana, LandSandBoat's status 4; inferred 840 + status),
+-- so `known` is a range up to the next id in the client's table (850). The Tear of Altana is given only here and never taken
+-- back, so holding it at login proves bullet 9 as well.
 -- Trust bullet left plain: the learned line is not in client scripts or LandSandBoat text.
 return {
     title = 'Dawn',
     completes = 's18',
-    known = {{t = 'mission', line = 'cop', eq = 840}},
+    known = {{t = 'mission', line = 'cop', min = 840, max = 849}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'zone into the garden of ru'},
          done = {
@@ -39,6 +42,7 @@ return {
             {t = 'zonein', zone = 36, event = 6, why = 'Empyreal Paradox zone-in cutscene 6 after the win (status 2)'},
             {t = 'zonein', zone = 36, event = 3, why = 'Empyreal Paradox zone-in cutscene 3: the Tear of Altana (status 3)'},
             {t = 'ki', id = 716, gained = true, why = 'Tear of Altana obtained'},
+            {t = 'ki_have', id = 716, have = true, why = 'Tear of Altana held'},
             {t = 'chat', re = 'obtained key item: tear of altana', why = 'chat: key item obtained'},
          }},
         {id = 's13', at = {n = 13, fp = 'once you ve completed the previous'},

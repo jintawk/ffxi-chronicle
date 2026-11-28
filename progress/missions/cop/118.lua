@@ -11,12 +11,12 @@
 return {
     title = 'Below the Arks',
     completes = 's2',
-    known = {{t = 'mission', line = 'cop', eq = 118}},
+    known = {{t = 'mission', line = 'cop', min = 118, max = 127}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'head to ru lude gardens and'},
          done = {
             {t = 'event', zone = 243, event = 24, why = 'Pherimociel 24: the mission begins (status 0 only)'},
-            {t = 'mission', line = 'cop', eq = 118, completed = false, why = 'mission log: current mission = Below the Arks'},
+            {t = 'mission', line = 'cop', min = 118, max = 127, completed = false, why = 'mission log: current mission = Below the Arks'},
          }},
         {id = 's2', at = {n = 2, fp = 'you must now complete each of'},
          done = {

@@ -8,7 +8,7 @@
 return {
     title = "The Warrior's Path",
     completes = 's4',
-    known = {{t = 'mission', line = 'cop', eq = 748}},
+    known = {{t = 'mission', line = 'cop', min = 748, max = 757}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'travel to sealion s den and'},
          done = {

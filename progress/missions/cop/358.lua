@@ -10,7 +10,7 @@
 return {
     title = 'Darkness Named',
     completes = 's9',
-    known = {{t = 'mission', line = 'cop', eq = 358}},
+    known = {{t = 'mission', line = 'cop', min = 358, max = 366}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'speak with monberaux in upper jeuno'},
          done = {

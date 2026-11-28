@@ -11,7 +11,7 @@
 return {
     title = 'Desires of Emptiness',
     completes = 's9',
-    known = {{t = 'mission', line = 'cop', eq = 518}},
+    known = {{t = 'mission', line = 'cop', min = 518, max = 529}},
     steps = {
         {id = 's5', at = {n = 5, fp = 'zone into the uncapped area spire'},
          done = {

@@ -6,7 +6,7 @@
 return {
     title = 'Call of the Wyrmking',
     completes = 's3',
-    known = {{t = 'mission', line = 'cop', eq = 258}},
+    known = {{t = 'mission', line = 'cop', min = 258, max = 317}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'after the mammett fight you will'},
          done = {

@@ -9,12 +9,12 @@
 return {
     title = 'The Rites of Life',
     completes = 's3',
-    known = {{t = 'mission', line = 'cop', eq = 110}},
+    known = {{t = 'mission', line = 'cop', min = 110, max = 117}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'head to lower delkfutt s tower'},
          done = {
             {t = 'event', zone = 184, event = 39, why = 'Tales Beginning 39: the storyline started (chain 22 to 39, mission:begin)'},
-            {t = 'mission', line = 'cop', eq = 110, completed = false, why = 'mission log: current mission = The Rites of Life'},
+            {t = 'mission', line = 'cop', min = 110, max = 117, completed = false, why = 'mission log: current mission = The Rites of Life'},
          }},
         {id = 's2', at = {n = 2, fp = 'zone into upper jeuno for another'},
          done = {

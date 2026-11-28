@@ -7,7 +7,7 @@
 return {
     title = 'Fire in the Eyes of Men',
     completes = 's2',
-    known = {{t = 'mission', line = 'cop', eq = 728}},
+    known = {{t = 'mission', line = 'cop', min = 728, max = 737}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'travel to mine shaft 2716 and'},
          done = {

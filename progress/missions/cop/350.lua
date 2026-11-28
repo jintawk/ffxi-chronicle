@@ -7,7 +7,7 @@
 return {
     title = 'Tending Aged Wounds',
     completes = 's2',
-    known = {{t = 'mission', line = 'cop', eq = 350}},
+    known = {{t = 'mission', line = 'cop', min = 350, max = 357}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'zone into lower jeuno for a'},
          done = {

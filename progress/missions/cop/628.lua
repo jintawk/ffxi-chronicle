@@ -7,7 +7,7 @@
 return {
     title = 'More Questions than Answers',
     completes = 's3',
-    known = {{t = 'mission', line = 'cop', eq = 628}},
+    known = {{t = 'mission', line = 'cop', min = 628, max = 637}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'speak with pherimociel at g 6'},
          done = {

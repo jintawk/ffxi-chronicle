@@ -10,7 +10,7 @@
 return {
     title = 'Chains and Bonds',
     completes = 's2',
-    known = {{t = 'mission', line = 'cop', eq = 648}},
+    known = {{t = 'mission', line = 'cop', min = 648, max = 717}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'after the scene in lufaise meadows'},
          done = {

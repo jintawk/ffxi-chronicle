@@ -8,7 +8,7 @@
 return {
     title = 'Ancient Vows',
     completes = 's7',
-    known = {{t = 'mission', line = 'cop', eq = 248}},
+    known = {{t = 'mission', line = 'cop', min = 248, max = 256}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'after your group is prepared and'},
          done = {

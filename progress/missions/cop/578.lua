@@ -6,7 +6,7 @@
 return {
     title = 'For Whom the Verse is Sung',
     completes = 's3',
-    known = {{t = 'mission', line = 'cop', eq = 578}},
+    known = {{t = 'mission', line = 'cop', min = 578, max = 617}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'speak with pherimociel at g 6'},
          done = {

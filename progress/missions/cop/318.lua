@@ -7,7 +7,7 @@
 return {
     title = 'Vessel Without a Captain',
     completes = 's2',
-    known = {{t = 'mission', line = 'cop', eq = 318}},
+    known = {{t = 'mission', line = 'cop', min = 318, max = 324}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'enter neptune s spire in lower'},
          done = {

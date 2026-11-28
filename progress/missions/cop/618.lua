@@ -9,7 +9,7 @@
 return {
     title = 'A Place to Return',
     completes = 's5',
-    known = {{t = 'mission', line = 'cop', eq = 618}},
+    known = {{t = 'mission', line = 'cop', min = 618, max = 627}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'head toward the palace in ru'},
          done = {

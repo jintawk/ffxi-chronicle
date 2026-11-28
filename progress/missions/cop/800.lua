@@ -11,7 +11,7 @@
 return {
     title = 'Garden of Antiquity',
     completes = 's5',
-    known = {{t = 'mission', line = 'cop', eq = 800}},
+    known = {{t = 'mission', line = 'cop', min = 800, max = 817}},
     steps = {
         {id = 's1', at = {n = 1, fp = 'examine the crystalline field at h'},
          done = {

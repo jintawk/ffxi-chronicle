@@ -10,7 +10,7 @@
 return {
     title = 'The Secrets of Worship',
     completes = 's17',
-    known = {{t = 'mission', line = 'cop', eq = 428}},
+    known = {{t = 'mission', line = 'cop', min = 428, max = 437}},
     steps = {
         {id = 's4', at = {n = 4, fp = 'examine the walnut door at k'},
          done = {
