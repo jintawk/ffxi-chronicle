@@ -21,6 +21,7 @@ return {
             {t = 'chat', re = 'Excellent%. As promised, I bestow upon you this holy candle%.', why = 'Rouliette 37 (say #7099)'},
             {t = 'quest', completed = true, why = 'quest log: completed'},
             {t = 'ki', id = 50, gained = true, conf = 'inferred', why = 'Holy candle obtained (reward)'},
+            {t = 'ki_have', id = 50, have = true, why = 'Holy candle held'},
             {t = 'item', id = 531, lost = true, after = 's1', conf = 'inferred', why = 'Lanolin Cube gone (traded, or sold)'},
          }},
     },

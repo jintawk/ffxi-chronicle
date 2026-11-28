@@ -23,6 +23,7 @@ return {
             {t = 'zonein', zone = 163, event = 8, why = 'Sacrificial Chamber zone-in 8: completes (status 2, LandSandBoat)'},
             {t = 'ki', id = 238, gained = false, why = 'Sacrificial Chamber key taken at the completion'},
             {t = 'ki', id = 246, gained = true, conf = 'inferred', why = 'Dark fragment obtained (the reward)'},
+            {t = 'ki_have', id = 246, have = true, why = 'Dark fragment held'},
          }},
         {id = 's16', kind = 'note', with = 's15', at = {n = 16, fp = 'after winning the bcnm you may'}},
     },

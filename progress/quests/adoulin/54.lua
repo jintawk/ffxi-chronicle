@@ -26,6 +26,7 @@ return {
             {t = 'quest', completed = true, why = 'quest log: completed'},
             {t = 'event', zone = 267, event = 26, why = 'Traiffeaux 26: the exact trade accepted, runs quest:complete'},
             {t = 'ki', id = 2462, gained = true, conf = 'inferred', why = 'pair of fuzzy earmuffs obtained (reward)'},
+            {t = 'ki_have', id = 2462, have = true, why = 'pair of fuzzy earmuffs held'},
             {t = 'ki', id = 2461, gained = true, conf = 'inferred', why = '"Fragmenting" obtained (reward)'},
          }},
         {id = 's5', kind = 'note', with = 's4', at = {n = 5, fp = 'after the cutscene is complete you'}},

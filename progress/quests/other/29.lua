@@ -21,6 +21,7 @@ return {
         {id = 's2', at = {n = 2, fp = 'speak to ramona in selbina at'},
          done = {
             {t = 'ki', id = 509, gained = true, why = 'Ye Olde Mannequin Catalogue obtained'},
+            {t = 'ki_have', id = 509, have = true, why = 'Ye Olde Mannequin Catalogue held'},
             {t = 'event', zone = 248, event = 1103, why = 'Ramona 1103: gives the catalogue'},
             {t = 'chat', re = 'Do we have a mannequin!%? What do you think we are, crazy%?', why = 'Ramona 1103 (say #7348)'},
             {t = 'chat', re = 'obtained key item: ye olde mannequin catalogue', why = 'chat: key item obtained'},
@@ -29,6 +30,7 @@ return {
         {id = 's3', at = {n = 3, fp = 'speak to cheupirudaux in northern san'},
          done = {
             {t = 'ki', id = 510, gained = true, why = 'mannequin joint diagrams obtained'},
+            {t = 'ki_have', id = 510, have = true, why = 'mannequin joint diagrams held'},
             {t = 'event', zone = 231, event = 759, why = 'Cheupirudaux 759: gives the diagrams'},
             {t = 'chat', re = 'obtained key item: mannequin joint diagrams', why = 'chat: key item obtained'},
             {t = 'event', zone = 249, event = 308, conf = 'inferred', why = 'Fyi Chalmwoh 308: diagrams in hand, only after them'},

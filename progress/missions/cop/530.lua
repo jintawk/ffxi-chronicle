@@ -102,6 +102,7 @@ return {
             {t = 'word', nib = 3, min = 5, max = 5, why = 'Tenzen status 5: Monberaux 74 (:379-381)'},
             {t = 'event', zone = 244, event = 74, why = 'Monberaux 74 (status 3 only)'},
             {t = 'ki', id = 612, gained = true, why = 'envelope from Monberaux obtained'},
+            {t = 'ki_have', id = 612, have = true, why = 'envelope from Monberaux held'},
             {t = 'event', zone = 244, event = 5, conf = 'inferred', why = 'Monberaux 5: the reminder at status 5'},
             {t = 'chat', re = 'the boy first appeared in delkfutt', conf = 'inferred', why = 'Monberaux 5 (say #8403)'},
             {t = 'chat', re = 'obtained key item: envelope from monberaux', why = 'chat: key item obtained'},
@@ -121,6 +122,7 @@ return {
          done = {
             {t = 'word', nib = 3, min = 8, max = 8, why = 'Tenzen status 8: the ??? in Batallia Downs, event 1 (:426-429)'},
             {t = 'ki', id = 613, gained = true, why = 'Delkfutt recognition device obtained'},
+            {t = 'ki_have', id = 613, have = true, why = 'Delkfutt recognition device held'},
             {t = 'chat', re = 'obtained key item: delkfutt recognition device', why = 'chat: key item obtained'},
          }},
         {id = 't12', group = 'tenzen', kind = 'note', with = 't14', at = {tab = 'The Pursuit of Paradise', n = 12, fp = 'head to the entrance of lower'}},

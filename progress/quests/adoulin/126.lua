@@ -22,6 +22,7 @@ return {
             {t = 'quest', completed = true, why = 'quest log: completed'},
             {t = 'event', zone = 274, event = 24, why = 'Lerene 24: the exact trade of two cloth, runs quest:complete'},
             {t = 'ki', id = 2504, gained = true, conf = 'inferred', why = "Lerene's paten obtained (reward)"},
+            {t = 'ki_have', id = 2504, have = true, why = "Lerene's paten held"},
          }},
     },
 }

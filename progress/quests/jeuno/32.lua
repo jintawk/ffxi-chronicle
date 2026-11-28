@@ -22,6 +22,7 @@ return {
             {t = 'quest', completed = true, why = 'quest log: completed'},
             {t = 'event', zone = 245, event = 92, why = 'Sattal-Mansal 92: the Quadav Augury Shell accepted, runs quest:complete'},
             {t = 'ki', id = 47, gained = true, conf = 'inferred', why = 'black matinee necklace obtained (reward, may already be owned)'},
+            {t = 'ki_have', id = 47, have = true, why = 'black matinee necklace held'},
          }},
     },
 }

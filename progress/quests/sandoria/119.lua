@@ -30,6 +30,7 @@ return {
             {t = 'event', zone = 231, event = 895, why = 'Excenmille 895: completes the quest'},
             {t = 'quest', completed = true, why = 'quest log: completed'},
             {t = 'ki', id = 2501, gained = true, conf = 'inferred', why = "San d'Oria Trust permit obtained (reward)"},
+            {t = 'ki_have', id = 2501, have = true, why = "San d'Oria Trust permit held"},
             {t = 'ki', id = 2500, gained = false, conf = 'inferred', why = 'red institute card taken'},
          },
          reach = {{t = 'event', zone = 231, event = 893, why = 'Excenmille 893: the first talk, he joins; the quest stays open'},

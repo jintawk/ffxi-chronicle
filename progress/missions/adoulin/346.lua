@@ -23,7 +23,9 @@ return {
         {id = 's3', implies = {'s1'}, at = {n = 3, fp = 'after defeating teodor there will be'},
          done = {
             {t = 'ki', id = 2627, gained = true, why = "Teodor's blood sigil obtained (zone-in 375 finish, completes the mission)"},
+            {t = 'ki_have', id = 2627, have = true, why = "Teodor's blood sigil held"},
             {t = 'ki', id = 2165, gained = true, why = 'aged Undying Naakual crest obtained (zone-in 375 finish)'},
+            {t = 'ki_have', id = 2165, have = true, why = 'aged Undying Naakual crest held'},
             {t = 'chat', re = 'the three blood sigils begin to pulse', why = 'Rala Waterways text on the win (LandSandBoat zone text)'},
             {t = 'mission', line = 'adoulin', min = 347, why = 'mission line: the line moved past Watery Grave'},
          },

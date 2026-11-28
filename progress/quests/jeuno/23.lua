@@ -24,6 +24,7 @@ return {
             {t = 'chat', re = "And don't come back saying you want to return it%!", why = 'Karl 1 (say #7068)'},
             {t = 'quest', completed = true, why = 'quest log: completed'},
             {t = 'ki', id = 113, gained = true, conf = 'inferred', why = 'Wonder Magic Set obtained (reward)'},
+            {t = 'ki_have', id = 113, have = true, why = 'Wonder Magic Set held'},
             {t = 'item', id = 776, lost = true, after = 's1', conf = 'inferred', why = 'White Rock gone (traded, or sold)'},
          }},
     },

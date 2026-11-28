@@ -37,6 +37,7 @@ return {
             {t = 'quest', completed = true, why = 'quest log: completed'},
             {t = 'event', zone = 238, event = 101, conf = 'inferred', why = 'Angelica 101: plays only once completed'},
             {t = 'ki', id = 116, gained = true, conf = 'inferred', why = "Angelica's autograph obtained (reward)"},
+            {t = 'ki_have', id = 116, have = true, why = "Angelica's autograph held"},
          },
          reach = {{t = 'event', zone = 238, event = 96, why = 'Angelica 96 (also plays when the Copy of Ancient Blood cannot be given)'}}},
         {id = 's6', kind = 'branch', at = {n = 6, fp = 'if you refuse to model and'},

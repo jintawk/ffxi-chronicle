@@ -30,6 +30,7 @@ return {
          done = {
             {t = 'event', zone = 159, event = 23, why = 'Granite Door 23: the Cursed Key accepted'},
             {t = 'ki', id = 252, gained = true, why = 'Book of the Gods obtained'},
+            {t = 'ki_have', id = 252, have = true, why = 'Book of the Gods held'},
          }},
         {id = 's6', at = {n = 6, fp = 'return to leepe hoppe to complete'},
          done = {

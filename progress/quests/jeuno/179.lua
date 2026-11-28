@@ -44,7 +44,9 @@ return {
             {t = 'event', zone = 244, event = 10225, why = 'Mapitoto 10225: plays only after the minigame is won, runs completeQuest'},
             {t = 'chat', re = 'Look who made it back%-%-and no worse for the wear%.', why = 'Mapitoto 10225 (say #13749)'},
             {t = 'ki', id = 3055, gained = true, conf = 'inferred', why = "trainer's whistle obtained (reward)"},
+            {t = 'ki_have', id = 3055, have = true, why = "trainer's whistle held"},
             {t = 'ki', id = 3073, gained = true, conf = 'inferred', why = 'Raptor companion obtained (reward)'},
+            {t = 'ki_have', id = 3073, have = true, why = 'Raptor companion held'},
          }},
     },
 }

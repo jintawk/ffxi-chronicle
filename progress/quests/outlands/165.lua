@@ -23,6 +23,7 @@ return {
             {t = 'event', zone = 114, event = 22, why = 'Lokpix 22: the right trade, runs quest:complete'},
             {t = 'chat', re = "I see ya broughts 'em%. Now stand back whiles I works my magic%.", why = 'Lokpix 22 (say #11101)'},
             {t = 'ki', id = 2051, gained = true, conf = 'inferred', why = 'Loadstone obtained (reward)'},
+            {t = 'ki_have', id = 2051, have = true, why = 'Loadstone held'},
             {t = 'chat', re = 'obtained key item: loadstone', why = 'chat: key item obtained'},
          }},
     },

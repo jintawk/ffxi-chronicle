@@ -21,6 +21,7 @@ return {
             {t = 'quest', completed = true, why = 'quest log: completed'},
             {t = 'event', zone = 244, event = 171, why = 'Baudin 171: the Slice of Coeurl Meat accepted, runs quest:complete'},
             {t = 'ki', id = 21, gained = true, conf = 'inferred', why = 'Crest of Davoi obtained (reward)'},
+            {t = 'ki_have', id = 21, have = true, why = 'Crest of Davoi held'},
          }},
     },
 }

@@ -41,6 +41,7 @@ return {
             {t = 'event', zone = 247, event = 83, why = 'Maryoh Comyujah 83: the scrap handed over, the crystal given'},
             {t = 'chat', re = 'Wow, this is incrrredible!', why = 'Maryoh Comyujah 83 (say #10255)'},
             {t = 'ki', id = 452, gained = true, why = 'cerulean crystal obtained'},
+            {t = 'ki_have', id = 452, have = true, why = 'cerulean crystal held'},
             {t = 'chat', re = 'obtained key item: cerulean crystal', why = 'chat: key item obtained'},
             {t = 'ki', id = 451, gained = false, why = 'scrap of papyrus handed over'},
             {t = 'event', zone = 247, event = 84, conf = 'inferred', why = 'Maryoh Comyujah 84: plays only after 83 (status 2)'},

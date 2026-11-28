@@ -27,6 +27,7 @@ return {
          done = {
             {t = 'event', zone = 25, event = 13, why = 'Storage Compartment 13: Boggelmann defeated, the vessel of light (LandSandBoat)'},
             {t = 'ki', id = 669, gained = true, why = 'vessel of light obtained'},
+            {t = 'ki_have', id = 669, have = true, why = 'vessel of light held'},
             {t = 'chat', re = 'obtained key item: vessel of light', why = 'chat: key item obtained'},
          }},
         -- Cryptonberry Executor (Carpenters' Landing)
@@ -46,6 +47,7 @@ return {
          done = {
             {t = 'event', zone = 237, event = 892, why = 'Cid 892: the letters from Ulmia and Prishe (status 7)'},
             {t = 'ki', id = 701, gained = true, why = 'letters from Ulmia and Prishe obtained'},
+            {t = 'ki_have', id = 701, have = true, why = 'letters from Ulmia and Prishe held'},
             {t = 'chat', re = 'obtained key item: letters from ulmia and prishe', why = 'chat: key item obtained'},
             {t = 'event', zone = 237, event = 895, why = 'Cid 895: the letters are already held'},
             {t = 'chat', re = 'Did you deliver those letters yet%?', why = 'Cid 895 (say #10138)'},

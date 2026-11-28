@@ -20,6 +20,7 @@ return {
          done = {
             {t = 'quest', completed = true, why = 'quest log: completed (Nomad Moogle 10198)'},
             {t = 'ki', id = 2059, gained = true, conf = 'inferred', why = 'heart of the bushin obtained (reward)'},
+            {t = 'ki_have', id = 2059, have = true, why = 'heart of the bushin held'},
          },
          reach = {{t = 'event', zone = 243, event = 10198, why = 'Nomad Moogle 10198 (takes the 15 merits, runs quest:complete)'}}},
         {id = 's3', kind = 'note', with = 's2', at = {n = 3, fp = '357 skill in a weapon is'}},

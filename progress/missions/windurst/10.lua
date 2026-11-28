@@ -16,6 +16,7 @@ return {
          done = {
             {t = 'event', zone = 242, event = 103, why = 'Kupipi 103: the Starway Stairway bauble handed over'},
             {t = 'ki', id = 36, gained = true, why = 'Starway Stairway bauble obtained (given with event 103)'},
+            {t = 'ki_have', id = 36, have = true, why = 'Starway Stairway bauble held'},
             {t = 'event', zone = 242, event = 104, why = 'Kupipi 104, her reminder at status 1'},
             {t = 'chat', re = 'When visiting the upper floors of the tower, you must be on your', why = 'Kupipi 104 (say #147)'},
          }},

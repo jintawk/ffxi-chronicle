@@ -27,6 +27,7 @@ return {
             {t = 'chat', re = 'Okey%-dokey, here you go%.', after = 's1', why = 'Sattal-Mansal 91 (say #7718)'},
             {t = 'quest', completed = true, why = 'quest log: completed'},
             {t = 'ki', id = 46, gained = true, conf = 'inferred', why = 'coruscant rosary obtained (reward)'},
+            {t = 'ki_have', id = 46, have = true, why = 'coruscant rosary held'},
          }},
     },
 }

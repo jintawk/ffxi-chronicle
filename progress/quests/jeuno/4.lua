@@ -38,6 +38,7 @@ return {
             {t = 'quest', completed = true, why = 'quest log: completed'},
             {t = 'event', zone = 244, event = 64, why = 'Chocobo 64: the sixth feeding, runs quest:complete'},
             {t = 'ki', id = 138, gained = true, conf = 'inferred', why = 'Chocobo license obtained (reward)'},
+            {t = 'ki_have', id = 138, have = true, why = 'Chocobo license held'},
             {t = 'chat', re = 'obtained key item: chocobo license', conf = 'inferred', why = 'chat: key item obtained'},
          }},
         {id = 's6', kind = 'note', with = 's5', at = {n = 6, fp = 'you don t need to zone'}},

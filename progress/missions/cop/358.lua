@@ -26,6 +26,7 @@ return {
             {t = 'event', zone = 245, event = 52, why = "Ghebi Damomohe 52: a chip accepted, the Pso'Xja pass handed over (status 2)"},
             {t = 'chat', re = "You know, you're not a bad treasure hunter%.", why = 'Ghebi Damomohe 52 (say #8769)'},
             {t = 'ki', id = 604, gained = true, why = "Pso'Xja pass obtained"},
+            {t = 'ki_have', id = 604, have = true, why = "Pso'Xja pass held"},
             {t = 'chat', re = "obtained key item: pso'xja pass", why = 'chat: key item obtained'},
          }},
         {id = 's4', kind = 'note', with = 's7', at = {n = 4, fp = 'after receiving your pass the fastest'}},

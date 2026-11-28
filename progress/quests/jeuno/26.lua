@@ -23,6 +23,7 @@ return {
             {t = 'chat', re = 'Well, look what we have here%.%.%. Alrighty, here you go, pal!', why = 'Garnev 166 (say #7686)'},
             {t = 'quest', completed = true, why = 'quest log: completed'},
             {t = 'ki', id = 19, gained = true, conf = 'inferred', why = 'clock tower oil obtained (reward)'},
+            {t = 'ki_have', id = 19, have = true, why = 'clock tower oil held'},
          }},
     },
 }

@@ -23,6 +23,7 @@ return {
         {id = 's15', at = {n = 15, fp = 'after it is defeated everyone on'},
          done = {
             {t = 'ki', id = 582, gained = true, why = 'Reliquiarium key obtained from the ???'},
+            {t = 'ki_have', id = 582, have = true, why = 'Reliquiarium key held'},
             {t = 'chat', re = 'obtained key item: reliquiarium key', why = 'chat: key item obtained'},
          }},
         {id = 's17', at = {n = 17, fp = 'once past the doors return to'},

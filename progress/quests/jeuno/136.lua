@@ -28,6 +28,7 @@ return {
             {t = 'quest', completed = true, why = 'quest log: completed'},
             {t = 'chat', re = 'Your level limit is now 95!', why = 'Ru Lude Gardens text: level limit 95, shown once the quest is completed'},
             {t = 'ki', id = 2052, gained = true, conf = 'inferred', why = 'soul gem obtained (reward)'},
+            {t = 'ki_have', id = 2052, have = true, why = 'soul gem held'},
          }},
     },
 }

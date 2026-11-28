@@ -14,6 +14,7 @@ return {
          done = {
             {t = 'zonein', zone = 270, event = 30, why = 'Cirdas Caverns zone-in cutscene 30 (played only after the win; its finish completes)'},
             {t = 'ki', id = 2509, gained = true, why = 'Soul siphon obtained (reward of the win)'},
+            {t = 'ki_have', id = 2509, have = true, why = 'Soul siphon held'},
             {t = 'mission', line = 'adoulin', min = 245, why = 'mission log: the line moved past Stonewalled'},
          }},
         {id = 's2', kind = 'note', with = 's1', at = {n = 2, fp = 'you may enter solo and summon'}},

@@ -29,6 +29,7 @@ return {
             {t = 'chat', re = 'Many people have expressed interest in Salaheem', why = 'Alib-Mufalib 360 (say #10018)'},
             {t = 'ki', id = 744, gained = false, after = 's1', why = 'blue Sentinel badge handed over'},
             {t = 'ki', id = 754, gained = true, conf = 'inferred', why = 'blue invitation card obtained (reward)'},
+            {t = 'ki_have', id = 754, have = true, why = 'blue invitation card held'},
          }},
         {id = 's4', kind = 'post', at = {n = 4, fp = 'after joining salaheem s sentinels speak'},
          done = {

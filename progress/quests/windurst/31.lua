@@ -34,6 +34,7 @@ return {
             {t = 'chat', re = 'You can now become a ranger!', why = 'PERIH_VASHAI_DIALOG, only on success'},
             {t = 'quest', completed = true, why = 'quest log: completed'},
             {t = 'ki', id = 1748, gained = true, conf = 'inferred', why = 'job gesture: ranger obtained (reward)'},
+            {t = 'ki_have', id = 1748, have = true, why = 'job gesture: ranger held'},
             {t = 'ki', id = 117, gained = false, after = 's3', conf = 'inferred', why = "old tiger's fang handed over"},
             {t = 'event', zone = 241, event = 358, why = 'Perih Vashai 358: her talk once completed'},
             {t = 'chat', re = 'The one unto whom Mother Nature has bestowed her fangs', why = 'Perih Vashai 358 (say #8302)'},

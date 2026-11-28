@@ -29,6 +29,7 @@ return {
             {t = 'chat', re = 'You have spread the fire of fascination through the entire city', why = 'Amutiyaal 815 (say #10393)'},
             {t = 'quest', completed = true, why = 'quest log: completed'},
             {t = 'ki', id = 753, gained = true, conf = 'inferred', why = 'red invitation card obtained (reward)'},
+            {t = 'ki_have', id = 753, have = true, why = 'red invitation card held'},
             {t = 'ki', id = 743, gained = false, conf = 'inferred', why = 'red Sentinel badge taken'},
          }},
         {id = 's5', kind = 'optional', at = {n = 5, fp = 'after joining salaheem s sentinels alib'},

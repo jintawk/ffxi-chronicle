@@ -35,6 +35,7 @@ return {
          done = {
             {t = 'quest', completed = true, why = 'quest log: completed'},
             {t = 'ki', id = 58, gained = true, conf = 'inferred', why = 'Two of Swords obtained (reward)'},
+            {t = 'ki_have', id = 58, have = true, why = 'Two of Swords held'},
          }},
     },
 }
