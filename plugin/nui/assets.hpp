@@ -52,6 +52,11 @@ struct WGlyph {                // window title glyph (ASCII 0x20 + i): the font 
 };
 
 struct Assets {
+#ifdef NUI_TEST_CLOCK                       // test (test_render "ex"): how many are alive in this module
+    Assets();
+    Assets(Assets const& o);
+    ~Assets();
+#endif
     std::vector<uint32_t> atlas;            // kAtlasW * kAtlasH, 0xAARRGGBB
     signed char widths[96] {};              // moji advance widths, ASCII 0x20..0x7F
     bool widths_from_game = false;
@@ -80,5 +85,8 @@ bool frame_recipe_ok(std::vector<std::vector<SpriteQuad>> const& frame);
 // Times FFXiMain.dll was read for the font's advance widths in this module (tests). 1.2.6 (review
 // HOST-5): read once per install directory, then kept.
 long assets_dll_reads();
+#ifdef NUI_TEST_CLOCK
+long assets_live();                         // test: Assets objects alive in this module
+#endif
 
 }  // namespace nui
