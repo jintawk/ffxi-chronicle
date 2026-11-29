@@ -38,7 +38,9 @@
     hover, so every screen's hover drawing shows it; the overlay adds a frame round it and a line of button hints in the bottom
     margin. A mouse move of more than 3 px over the window gives the hover back to the mouse until the next pad action. The
     cursor is kept by a key without coordinates (nav.key), so a re-layout finds it again, and going back finds the one the
-    screen was left with (App:go keeps it on the stack).]]
+    screen was left with (App:go keeps it on the stack). A document screen (S.open_idle: a guide, a Records objective) opens
+    with nothing under the cursor and no tooltip, unless back brings its cursor; the first direction starts it from the top of
+    the view, so Down takes the first target in view.]]
 
 local ops = require('ui/ops')
 local kit = require('ui/kit')
@@ -121,8 +123,10 @@ function W:set_screen(S, scroll, cursor)
     self.scroll = scroll or 0
     if self.picture then self:close_picture() end      -- the popup belongs to the screen it was opened on (review UI-5)
     self.hover, self.pressed = nil, nil
-    -- the controller's cursor: the one this screen was left with (back), else the first target in view (W:pad_refind)
-    self.cursor, self.cursor_key, self.cursor_zone, self.cursor_pick, self.parked_at = nil, cursor, 'body', true, nil
+    -- the controller's cursor: the one this screen was left with (back), else the first target in view (W:pad_refind); a
+    -- document screen (S.open_idle) instead opens with none (idle) until the first direction
+    self.cursor, self.cursor_key, self.cursor_zone, self.cursor_pick, self.parked_at = nil, cursor, 'body', not S.open_idle, nil
+    self.cursor_idle = S.open_idle and true or nil
     if self.focus and not (S.focusable and S.focusable[self.focus]) then self.focus = nil end
     self:invalidate('all')
 end
@@ -293,7 +297,8 @@ function W:flush()
             end
             kit.grip(b, self.w, self.h, self.resize ~= nil, self.hover and self.hover.resize ~= nil)
             if self.pad_mode and self.pad_hint then
-                b:text(20, self.h - 18, kit.C.faint, W.fit_hint(self.pad_hint, self.w - 64))
+                local hint = W.hint_now(self.pad_hint, self.cursor ~= nil or self.picture ~= nil)
+                b:text(20, self.h - 18, kit.C.faint, W.fit_hint(hint, self.w - 64))
             end
         end
         if self.pad_mode and self.cursor then self:pad_draw(b) end
@@ -712,6 +717,13 @@ function W.fit_hint(s, width)
     return ops.fit(table.concat(parts, '  '), width)
 end
 
+-- The hint line for what Confirm can do now: with nothing under the cursor (and no enlarged picture to close) its first part,
+-- Open, is dropped, since Confirm does nothing.
+function W.hint_now(s, can_confirm)
+    if can_confirm then return s end
+    return (s:gsub('^.-  ', '', 1))
+end
+
 -- the first head target in reading order (the lit tab row comes before the controls on its right)
 local function first_head(T)
     local best
@@ -731,6 +743,7 @@ function W:pad_set(c, quiet)
         c.h.content = c.zone == 'body' or nil
         self.cursor_at = {x = c.x0, y = c.y0}
         self.parked_at = nil
+        self.cursor_idle = nil
     else
         self.cursor, self.cursor_key = nil, nil
     end
@@ -765,7 +778,7 @@ function W:pad_wake()
     self.pad_mode = true
     local mp = self.mouse_px
     self.pad_mouse = mp and {mp[1], mp[2]} or nil
-    if not self.cursor_key then self.cursor_pick = true end
+    if not self.cursor_key and not self.cursor_idle then self.cursor_pick = true end
     self:pad_refind()
     self.dirty.chrome, self.dirty.overlay = true, true
 end
@@ -828,6 +841,7 @@ end
 -- target in view, or is parked (none in view) until one comes into reach
 function W:pad_follow()
     if not (self.pad_mode and self.vp) or self.cursor_zone ~= 'body' then return end
+    if self.cursor_idle then return end              -- a document opened with nothing under the cursor: scrolling keeps it so
     local vh = vh_of(self)
     local h = self.cursor
     -- still in view (the hit's own rectangle, while its layout stands): only the tooltip's anchor moves, no target list
@@ -852,7 +866,13 @@ function W:pad_move(dir)
     local T = nav.targets(self)
     local cur = nav.find(T, self.cursor_key)
     local vh = vh_of(self)
-    if not cur then
+    -- idle (a document just opened): the move starts from the top edge of the view, so Down is the first target in view and Up
+    -- at the top of the page is the header; a move that finds nothing and scrolls nothing leaves it idle
+    local idle, s0 = self.cursor_idle and not cur and self.vp, self.scroll
+    self.cursor_idle = nil
+    if idle then
+        cur = {zone = 'body', x0 = 0, x1 = self.vp.x1 - self.vp.x0, y0 = self.scroll - 1, y1 = self.scroll}
+    elseif not cur then
         if self.cursor_zone == 'head' or not self.vp then
             self:pad_set(first_head(T))
             return self:flush()
@@ -905,6 +925,7 @@ function W:pad_move(dir)
         self:pad_set(c)
         self:pad_reveal(c)
     end
+    if idle and not self.cursor and self.scroll == s0 then self.cursor_idle = true end
     self:flush()
 end
 

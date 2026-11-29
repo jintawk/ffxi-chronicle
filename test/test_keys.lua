@@ -81,6 +81,26 @@ do
     tap(env, TAB)
     key(env, LSHIFT, false)
     check('KEYS-5: Shift + Tab is the previous section', app.settings.active_tab == tab, app.settings.active_tab)
+    -- a page opened with Enter: nothing under the cursor, no Open on the hint line, Enter does nothing; Down takes the first
+    -- target in view (in-game finding 2026-11-29)
+    tap(env, ENTER)
+    check('KEYS-P: Enter on a card opens a list on its first row', app.view.name == 'area' and win.cursor and win.cursor.id == 'row')
+    tap(env, ENTER)
+    local hint = N.layers[3] and N.layers[3].text or ''
+    check('KEYS-P: Enter on a row opens the page with nothing under the cursor', app.view.name == 'guide' and win.cursor == nil,
+        win.cursor and win.cursor.id)
+    check('KEYS-P: no tooltip, no Open', not hint:find('opens in', 1, true) and not hint:find('Enter Open', 1, true)
+        and hint:find('Bksp Back', 1, true) ~= nil, hint)
+    tap(env, ENTER)
+    check('KEYS-P: Enter with nothing under the cursor does nothing', app.view.name == 'guide' and win.cursor == nil)
+    local navm = require('ui/nav')
+    local want = navm.first_in(navm.targets(win), win.scroll + win.top_inset(win), win.scroll + win.vp.y1 - win.vp.y0)
+    tap(env, DOWN)
+    check('KEYS-P: the first Down takes the first target in view', want and win.cursor_key == want.key, win.cursor_key)
+    check('KEYS-P: then Enter Open is offered', (N.layers[3].text or ''):find('Enter Open', 1, true) ~= nil)
+    tap(env, BKSP)
+    tap(env, BKSP)
+    check('KEYS-P: back home', app.view.name == 'home')
     -- a page: PgDn, PgUp, End, Home
     app:entry('mission', 'cop', 'Three Paths', 530)
     local vh = win.vp.y1 - win.vp.y0

@@ -246,6 +246,88 @@ do
 end
 
 ---------------------------------------------------------------------------------------------------------------------------
+-- in-game finding 2026-11-29: a page opens with nothing under the cursor and no tooltip; the first Down takes the first
+-- target in view. Lists keep their first row; back keeps the cursor it left with; a page opened from a page is idle too.
+do
+    local env, win, app = shown()
+    local N = env.N
+    local navm = require('ui/nav')
+    local function hint() return N.layers[3] and N.layers[3].text or '' end
+    env.frame()
+    take(env)
+    tap(env, B.a)                                                     -- the first card: its area list
+    check('idle: a list still opens on its first row', app.view.name == 'area' and win.cursor and win.cursor.id == 'row',
+        win.cursor and win.cursor.id)
+    local row = win.cursor_key
+    tap(env, B.a)                                                     -- the row: its guide
+    check('idle: Confirm on a row opens the guide', app.view.name == 'guide', app.view.name)
+    check('idle: the page opens with nothing under the cursor', win.cursor == nil and win.hover == nil,
+        win.cursor and win.cursor.id)
+    check('idle: no tooltip', not hint():find('opens in', 1, true))
+    check('idle: the hint drops Open', not hint():find('A Open', 1, true) and hint():find('B Back', 1, true) ~= nil, hint())
+    tap(env, B.a)
+    check('idle: Confirm does nothing', app.view.name == 'guide' and win.cursor == nil)
+    local s0 = win.scroll
+    tap(env, B.left)
+    check('idle: left finds nothing and stays idle', win.cursor == nil and win.cursor_idle == true)
+    tap(env, B.rt)
+    check('idle: a page down keeps it idle', win.scroll >= s0 and win.cursor == nil and win.cursor_idle == true, win.scroll)
+    press(env, B.r3) press(env, 0)
+    check('idle: Top keeps it idle', win.scroll == 0 and win.cursor == nil)
+    local vh = win.vp.y1 - win.vp.y0
+    local want = navm.first_in(navm.targets(win), win.scroll + win.top_inset(win), win.scroll + vh)
+    tap(env, B.down)
+    check('idle: the first Down takes the first target in view', want and win.cursor and win.cursor_key == want.key,
+        win.cursor_key)
+    check('idle: then the hint offers Open', hint():find('A Open', 1, true) ~= nil, hint())
+    tap(env, B.b)
+    check('idle: back on the list, on the row it left', app.view.name == 'area' and win.cursor_key == row, win.cursor_key)
+
+    -- a guide opened from a guide (a chain link) is idle too; back to the first lands on the link it left
+    app:entry('mission', 'cop', 'Three Paths', 530)
+    check('idle: an entry opened directly is idle', win.cursor == nil)
+    local chain
+    for _ = 1, 40 do
+        tap(env, B.down)
+        if win.cursor and win.cursor.id == 'chain' then chain = win.cursor_key break end
+    end
+    check('idle: a chain link is reached by moving down', chain ~= nil)
+    if chain then
+        local name = app.view.params.name
+        tap(env, B.a)
+        check('idle: the chain link opens another guide', app.view.name == 'guide' and app.view.params.name ~= name,
+            app.view.params.name)
+        check('idle: and it opens with nothing under the cursor', win.cursor == nil and not hint():find('opens in', 1, true))
+        tap(env, B.b)
+        check('idle: back on the first guide, on the link it left', app.view.params.name == name and win.cursor_key == chain,
+            win.cursor_key)
+    end
+
+    -- Up from an idle page at its top is the header
+    app:entry('mission', 'cop', 'Three Paths', 530)
+    win:pad_scroll(0, true)
+    tap(env, B.up)
+    check('idle: Up at the top is the header', win.cursor and not win.cursor.content, win.cursor and win.cursor.id)
+
+    -- the mouse opens a page while the pad is held: idle too
+    env.cmd('hide') env.cmd('show') take(env)
+    app:area_list('mission', 'cop')
+    env.frame()
+    check('idle: the area list has a row', win.cursor and win.cursor.id == 'row')
+    win.S.click(win.cursor, win:ctx(), app)
+    win:flush()
+    check('idle: a click on a row opens the guide idle', app.view.name == 'guide' and win.cursor == nil, app.view.name)
+end
+
+-- the hint line without Open
+do
+    local W = require('ui/window')
+    check('hint: Open dropped with nothing to confirm', W.hint_now('A Open  B Back  L3+R3 Done', false) == 'B Back  L3+R3 Done')
+    check('hint: kept with a target', W.hint_now('A Open  B Back  L3+R3 Done', true) == 'A Open  B Back  L3+R3 Done')
+    check('hint: the keyboard line too', W.hint_now('Enter Open  Bksp Back  Ctrl+K Done', false) == 'Bksp Back  Ctrl+K Done')
+end
+
+---------------------------------------------------------------------------------------------------------------------------
 -- giving it back: hide, focus, the mouse, the heartbeat, settings
 do
     local env, win, app = shown()

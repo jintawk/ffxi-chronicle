@@ -16,6 +16,8 @@ local D = require('ui/doc')
 
 local S = {TITLE_LINES = 3, TITLE_PITCH = 22,      -- the quest's name: up to three lines of the title font, 22 px apart
     HANG = 10}      -- rule 87: a wrapped line of a multi-line card value (reward, titles) hangs this far in; 0 is the old card
+-- a document: it opens with nothing under the controller's cursor and no tooltip; the first Down takes the first target (ui/window.lua)
+S.open_idle = true
 local C = kit.C
 local LINE = kit.LINE
 

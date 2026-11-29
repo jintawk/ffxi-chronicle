@@ -22,6 +22,8 @@ local ops = require('ui/ops')
 local common = require('ui/screens/common')
 
 local S = {}
+-- a document: it opens with nothing under the controller's cursor and no tooltip; the first Down takes the first target (ui/window.lua)
+S.open_idle = true
 local C = kit.C
 
 S.TITLE_PITCH = 20
