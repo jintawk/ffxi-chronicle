@@ -9,6 +9,6 @@ return {
     commands = {'chronicle', 'cr'},
     short = 'cr',                   -- shown in help and messages
     native = '_chronicle',          -- libs/_chronicle.dll
-    version = '2.3.2',
+    version = '2.3.3',
     issues = 'github.com/jintawk/ffxi-chronicle/issues',   -- where a problem goes
 }
