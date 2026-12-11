@@ -492,6 +492,58 @@ check('a slot the game draws nowhere is left out', #order == 5, #order)
 check('and the count is the one the game prints', roe.active_count() == 5, roe.active_count())
 
 ---------------------------------------------------------------------------
+-- 5b. daily, weekly and monthly records: shown by default, hidden by the setting
+---------------------------------------------------------------------------
+
+local ntimed, tagged = 0, 0
+for oid in pairs(ix.timed or {}) do ntimed = ntimed + 1 end
+for oid, nm in pairs(ix.name) do
+    if nm:find('%(D%)$') or nm:find('%(W%)$') or nm:find('%(M%)$') or nm:find('%(Daily%)$') then
+        tagged = tagged + 1
+        check('timed: ' .. nm .. ' is in the set', ix.timed[oid] == true)
+    end
+end
+check('timed: 87 objectives, every one tagged by the client', ntimed == 87 and tagged == 87, ntimed .. ' / ' .. tagged)
+
+roe.reset()
+for qn = 0, 3 do roe.on_packet(0x112, pkt112(qn, {1, 4082})) end
+roe.on_packet(0x111, pkt111({[0] = {4082, 3}, [1] = {12, 5}, [2] = {3780, 1}}))
+check('timed: shown by default', roe.show_timed() == true and roe.summary().pool == 1511, roe.summary().pool)
+check('timed: a daily in a slot is in progress', #roe.in_progress() == 3, #roe.in_progress())
+check('timed: the setting changes once', roe.set_show_timed(false) == true and roe.set_show_timed(false) == false)
+local hid = roe.index()
+local hsubs, hobjs, left = 0, 0, 0
+for _, c in ipairs(hid.cats) do
+    for _, s in ipairs(c.subs) do
+        hsubs = hsubs + 1
+        for _, oid in ipairs(s.o) do
+            hobjs = hobjs + 1
+            if hid.timed[oid] then left = left + 1 end
+        end
+    end
+end
+check('timed: hidden, none is left in the tree', left == 0, left)
+check('timed: hidden, 1,424 objectives remain', hobjs == 1424 and roe.summary().pool == 1424,
+      hobjs .. ' / ' .. roe.summary().pool)
+check('timed: sub-categories of timed records only are gone (Daily, Monthly, RoE Quests 4, A.M.A.N. Trove)',
+      hsubs == 109, hsubs)
+check('timed: all twelve categories remain', #hid.cats == 12, #hid.cats)
+local ambu
+for _, c in ipairs(hid.cats) do
+    for _, s in ipairs(c.subs) do if s.n == 'Content (Ambuscade)' then ambu = s end end
+end
+check('timed: a mixed sub-category keeps the rest, with its own hint', ambu and #ambu.o == 2
+      and not ambu.h:find('Daily', 1, true), ambu and ambu.h)
+check('timed: hidden, a daily is not in progress', #roe.in_progress() == 1 and roe.in_progress()[1].id == 12,
+      #roe.in_progress())
+check('timed: hidden, a timed record has no place in the tree', roe.locate(4082) == nil)
+check('timed: every place still resolves', select(1, roe.locate(12)) ~= nil)
+check('timed: the slot count is still the game\'s', roe.active_count() == 3, roe.active_count())
+roe.set_show_timed(true)
+check('timed: shown again, the whole catalogue is back', roe.summary().pool == 1511 and roe.locate(4082) ~= nil,
+      roe.summary().pool)
+
+---------------------------------------------------------------------------
 -- 6. the screens
 ---------------------------------------------------------------------------
 
@@ -741,6 +793,29 @@ for _, sz in ipairs(sizes) do
         check(('%s keeps its text inside %d px'):format(v[1], sz[1]), over == 0, over)
         app:home()
     end
+end
+
+-- the setting through the addon: the command, the Settings row, and a Records screen that loses its sub-category
+do
+    local daily_ci, daily_si
+    for ci, c in ipairs(roe.index().cats) do
+        for si, s in ipairs(c.subs) do if s.n == 'Daily Objectives' then daily_ci, daily_si = ci, si end end
+    end
+    app:roe_sub(daily_ci, daily_si)
+    env.frame()
+    check('timed: on by default in the addon', app.settings.show_timed == true)
+    env.cmd('timed', 'off')
+    check('timed: //cr timed off hides them', app.settings.show_timed == false and app.roe.show_timed() == false)
+    check('timed: a Records screen whose sub-category went is replaced by Home', app.view.name == 'home', app.view.name)
+    env.frame()
+    win:flush()
+    check('timed: Home still draws', N.layers[2] ~= nil)
+    env.cmd('timed')
+    check('timed: //cr timed toggles back on', app.settings.show_timed == true and app.roe.show_timed() == true)
+    app.prefs.change('show_timed')
+    check('timed: the Settings row turns it off', app.settings.show_timed == false and app.roe.show_timed() == false)
+    app.prefs.change('show_timed')
+    check('timed: and on again', app.settings.show_timed == true)
 end
 
 restore()

@@ -94,8 +94,8 @@ do
         and r.value == 'Releases input', r and r.value)
     local order = {}
     for i, x in ipairs(settings_screen.rows(app)) do order[x.key] = i end
-    check('HIDE-1: the row is in General, after the uncompletable quests', r.section == 'General'
-        and order.auto_hide == order.show_uncompletable + 1)
+    check('HIDE-1: the row is in General, after the uncompletable quests and timed records', r.section == 'General'
+        and order.show_timed == order.show_uncompletable + 1 and order.auto_hide == order.show_timed + 1)
     local saves = env.saves
     app.prefs.change('auto_hide')
     check('HIDE-1: the row turns it on, and saves', app.settings.auto_hide == true and env.saves > saves

@@ -91,10 +91,59 @@ local function read(rel)
     return ok and type(t) == 'table' and t or nil
 end
 
+-- The objectives on a daily, weekly or monthly timer (the index's `timed` set) are completed and
+-- then reset. Shown by default; the setting "Daily, weekly and monthly records" hides them, for
+-- a view where completion only ever goes forward. Hidden, they are taken out of the tree itself,
+-- so every list, count and total leaves them out, and a sub-category or category with nothing
+-- else in it goes as well.
+local show_timed = true
+
+function roe.show_timed() return show_timed end
+
+-- -> true when the setting changed. The index is read again on the next use, and the screens'
+-- category and sub-category numbers may now point elsewhere.
+function roe.set_show_timed(v)
+    v = v ~= false
+    if v == show_timed then return false end
+    show_timed = v
+    index, index_tried, cats, order, where = nil, false, {}, {}, nil
+    dirty()
+    return true
+end
+
+local function without_timed(ix)
+    local t = ix.timed
+    if not t then return end
+    local out = {}
+    for _, c in ipairs(ix.cats) do
+        local subs = {}
+        for _, s in ipairs(c.subs) do
+            local o = {}
+            for _, oid in ipairs(s.o) do
+                if not t[oid] then o[#o + 1] = oid end
+            end
+            if #o > 0 then
+                local ns = {}
+                for k, v in pairs(s) do ns[k] = v end
+                ns.o, ns.h = o, s.ht or s.h
+                subs[#subs + 1] = ns
+            end
+        end
+        if #subs > 0 then
+            local nc = {}
+            for k, v in pairs(c) do nc[k] = v end
+            nc.subs = subs
+            out[#out + 1] = nc
+        end
+    end
+    ix.cats = out
+end
+
 function roe.index()
     if index or index_tried then return index end
     index_tried = true
     index = read('roe/index.lua')
+    if index and not show_timed then without_timed(index) end
     if index then
         where = {}
         for ci, c in ipairs(index.cats) do
@@ -437,7 +486,8 @@ function roe.in_progress()
     if not ix then return {} end
     local out = {}
     for _, s in ipairs(state.slots) do
-        if s.kind == 'active' or s.kind == 'limited' or s.kind == 'special' then
+        if (s.kind == 'active' or s.kind == 'limited' or s.kind == 'special')
+           and (show_timed or not (ix.timed and ix.timed[s.id])) then
             -- a slot can hold a record that is in no menu category (a rotation pool member, or
             -- the limited-time challenge): the index names those too, and the row then says
             -- what it is even though there is no list to open it from

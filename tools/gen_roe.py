@@ -45,6 +45,16 @@ REQ = {1: 'quest_completed', 2: 'jobs_unlocked_mask', 3: 'job_level_at_least', 4
 ROE_BASE = 0xE000       # objective records sit at 0xE000 + id
 CAT_LO, CAT_HI = 0xF200, 0xF5FF
 
+# An objective on a daily, weekly or monthly timer is completed and then reset. The client marks
+# every one of them in its name, "(D)", "(W)", "(M)" or "(Daily)", and nothing else: the record's
+# repeat flag is clear on all of them, so the name is the only test there is. They are listed in
+# the index as `timed`, so the addon can hide them for a pure-progress view.
+TIMED = re.compile(r'\((D|W|M|Daily|Weekly|Monthly)\)\s*$')
+
+
+def timed(name):
+    return bool(TIMED.search(name or ''))
+
 
 # ---------------------------------------------------------------------------
 # text
@@ -388,8 +398,11 @@ def main():
                 objs.append((oid, og, r))
                 sub_names.append(r['name'])
             h, _ = hint(sub_names)
-            subs.append({'name': names.get(s['id'], ''), 'hint': h, 'gates': s['gates'],
-                         'objs': objs})
+            # the hint with the timed objectives hidden, where that differs (and leaves any)
+            kept = [x for x in sub_names if not timed(x)]
+            ht = hint(kept)[0] if kept and len(kept) < len(sub_names) else None
+            subs.append({'name': names.get(s['id'], ''), 'hint': h, 'hint_untimed': ht,
+                         'gates': s['gates'], 'objs': objs})
 
         for s in subs:
             for oid, _, r in s['objs']:
@@ -425,7 +438,8 @@ def main():
             f.write('{n=%s,f=%s,g=%s,subs={\n' % (q(cname), q(fname), gl(c['gates'])))
             for s in subs:
                 ids = ','.join(str(o[0]) for o in s['objs'])
-                f.write('{n=%s,h=%s,g=%s,o={%s}},\n' % (q(s['name']), q(s['hint']), gl(s['gates']), ids))
+                ht = ',ht=%s' % q(s['hint_untimed']) if s['hint_untimed'] else ''
+                f.write('{n=%s,h=%s%s,g=%s,o={%s}},\n' % (q(s['name']), q(s['hint']), ht, gl(s['gates']), ids))
             f.write('}},\n')
         f.write('},\n')
 
@@ -484,6 +498,9 @@ def main():
                 for oid, og, r in s['objs']:
                     in_menu.add(oid)
         extra = sorted(oid for oid in recs if oid not in in_menu)
+        tl = sorted(oid for oid in recs if timed(recs[oid]['name']))
+        f.write('-- objectives on a daily, weekly or monthly timer (hidden when Settings says so)\n')
+        f.write('timed = {%s},\n' % ','.join('[%d]=true' % o for o in tl))
         f.write('-- named records that sit in no menu category: a slot can still hold one\n')
         f.write('extra = {\n')
         for oid in extra:

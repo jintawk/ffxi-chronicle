@@ -861,7 +861,7 @@ do  -- the four sections, in order, each drawn as a heading, every row in one of
     check('settings section headings drawn', drawn)
     local n = 0
     for _, r in ipairs(ss.rows(app)) do if r.section then n = n + 1 end end
-    check('settings: every row in a section', n == #ss.rows(app) and n == 11, n)
+    check('settings: every row in a section', n == #ss.rows(app) and n == 12, n)
 end
 local function setting(key_name) return content_hit(function(h) return h.id == 'set' and h.key == key_name end) end
 x, y = setting('show_uncompletable')

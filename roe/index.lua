@@ -78,7 +78,7 @@ cats = {
 {n="Harvesting (Abyssea)",h="Abyssea - La Theine, Abyssea - Tahrongi, Abyssea - Attohwa, Abyssea - Misareaux +1 more",g={},o={623,624,625,626,627}},
 }},
 {n="Content",f="roe/c07.lua",g={65537},subs={
-{n="Content (Ambuscade)",h="Ambuscade Primer Vol. 1 (Daily), Ambuscade Primer Vol. 2 (Daily), Ambuscade, Intense Ambuscade +2 more",g={66035},o={3758,3759,3760,3995,3998,3999}},
+{n="Content (Ambuscade)",h="Ambuscade Primer Vol. 1 (Daily), Ambuscade Primer Vol. 2 (Daily), Ambuscade, Intense Ambuscade +2 more",ht="1, 2",g={66035},o={3758,3759,3760,3995,3998,3999}},
 {n="Lair Reives",h="Ceizak Battlegrounds, Yahse Hunting Grounds, Foret de Hennetiel, Morimar Basalt Fields +6 more",g={262405},o={349,350,351,352,353,354,355,358,497,765}},
 {n="Colonization Reives",h="Ceizak, Yahse, Hennetiel, Morimar +10 more",g={262405},o={361,362,363,364,365,366,367,368,369,370,371,372,498,766}},
 {n="Wildskeeper Reives",h="Colkhab, Tchakka, Achuka, Yumcax +2 more",g={262405},o={373,374,375,376,377,378}},
@@ -86,7 +86,7 @@ cats = {
 {n="Content (Dynamis 1)",h="Overlord's Tombstone, Bladeburner Rokgevok, Steelshank Kratzvatz, Bloodfist Voshgrosh +16 more",g={},o={1087,732,733,734,735,736,1088,737,738,739,740,741,1089,742,743,744,745,746,1090,747,748,749,750,751}},
 {n="Content (Dynamis 2)",h="Angra Mainyu, Taquede, Pignonpausard, Hitaume +6 more",g={},o={1091,752,753,754,755,756,1092,757,758,759,760,761}},
 {n="Content (ZNM)",h="Vulpangue, Chamrosh, Cheese Hoarder Gigiroon, Brass Borer +23 more",g={},o={785,786,787,788,789,790,791,792,793,794,795,796,797,798,799,800,801,802,803,804,805,806,807,808,809,810,811}},
-{n="Content (Vagary)",h="Putraxia, Rancibus, Palloritus, Perfidien +11 more",g={},o={879,880,881,882,883,3400,3401,3402,3403,3404,3405,3406,3407,3408,3409}},
+{n="Content (Vagary)",h="Putraxia, Rancibus, Palloritus, Perfidien +11 more",ht="Putraxia, Rancibus, Palloritus, Perfidien +1 more",g={},o={879,880,881,882,883,3400,3401,3402,3403,3404,3405,3406,3407,3408,3409}},
 {n="Content (Omen)",h="Fu, Kyou, Kei, Gin +1 more",g={},o={970,971,972,973,974}},
 {n="A.M.A.N. Trove",h="A.M.A.N. Trove, Examine a Home Point, Auction an Item, Unity Chat Greetings +7 more",g={66983},o={3768,3769,3770,3771,3772,3773,3774,3775,3776,3777,3778}},
 {n="Odyssey",h="A -> C",g={65537},o={977,978,979}},
@@ -122,11 +122,11 @@ cats = {
 {n="Unity (Wanted 3)",h="Thu'ban, Sarama, Shedu, Tmlt. Curator",g={65541},o={921,922,923,924}},
 }},
 {n="Vana'versary",f="roe/c10.lua",g={65537},subs={
-{n="15th Vana'versary I",h="Mythril Marathon, The Star of Tenshodo, Claret Carp, Gastro-revolution +4 more",g={65537},o={2043,3360,3361,3362,3363,3364,3365,3366,3367}},
-{n="15th Vana'versary II",h="Selbinary, Mhauranian, Sunsand Rush, Gastro-revolution 2 +4 more",g={65537},o={2044,3368,3369,3370,3371,3372,3373,3374,3375}},
-{n="15th Vana'versary III",h="Papyrus Pursuer, Hide-and-Go-Seek, Full Deck, Unwavering Protector +4 more",g={65537},o={2045,3376,3377,3378,3379,3380,3381,3382,3383}},
-{n="15th Vana'versary IV",h="Miratete 1, Miratete 2, A Strong Fellowship, Red Rover +4 more",g={65537},o={2046,3384,3385,3386,3387,3388,3389,3390,3391}},
-{n="15th Vana'versary V",h="Say \"Cheese!\", Auction House Blues, Let Me Solo This, Ring Around the Rosie +4 more",g={65537},o={2047,3392,3393,3394,3395,3396,3397,3398,3399}},
+{n="15th Vana'versary I",h="Mythril Marathon, The Star of Tenshodo, Claret Carp, Gastro-revolution +4 more",ht="Mythril Marathon",g={65537},o={2043,3360,3361,3362,3363,3364,3365,3366,3367}},
+{n="15th Vana'versary II",h="Selbinary, Mhauranian, Sunsand Rush, Gastro-revolution 2 +4 more",ht="Selbinary",g={65537},o={2044,3368,3369,3370,3371,3372,3373,3374,3375}},
+{n="15th Vana'versary III",h="Papyrus Pursuer, Hide-and-Go-Seek, Full Deck, Unwavering Protector +4 more",ht="Papyrus Pursuer",g={65537},o={2045,3376,3377,3378,3379,3380,3381,3382,3383}},
+{n="15th Vana'versary IV",h="Miratete 1, Miratete 2, A Strong Fellowship, Red Rover +4 more",ht="Miratete 1",g={65537},o={2046,3384,3385,3386,3387,3388,3389,3390,3391}},
+{n="15th Vana'versary V",h="Say \"Cheese!\", Auction House Blues, Let Me Solo This, Ring Around the Rosie +4 more",ht="Say \"Cheese!\"",g={65537},o={2047,3392,3393,3394,3395,3396,3397,3398,3399}},
 {n="17th Vana'versary",h="\"True Love\" Participation, \"A Fond Farewell\" Participation",g={65537},o={4054,4055}},
 }},
 {n="Trust Ascension",f="roe/c11.lua",g={65537,69580},subs={
@@ -4698,6 +4698,8 @@ gate_names = {
 [4086]="Unlocking Scenarios X",
 [4087]="Unlocking Scenarios IX",
 },
+-- objectives on a daily, weekly or monthly timer (hidden when Settings says so)
+timed = {[3360]=true,[3361]=true,[3362]=true,[3363]=true,[3364]=true,[3365]=true,[3366]=true,[3367]=true,[3368]=true,[3369]=true,[3370]=true,[3371]=true,[3372]=true,[3373]=true,[3374]=true,[3375]=true,[3376]=true,[3377]=true,[3378]=true,[3379]=true,[3380]=true,[3381]=true,[3382]=true,[3383]=true,[3384]=true,[3385]=true,[3386]=true,[3387]=true,[3388]=true,[3389]=true,[3390]=true,[3391]=true,[3392]=true,[3393]=true,[3394]=true,[3395]=true,[3396]=true,[3397]=true,[3398]=true,[3399]=true,[3400]=true,[3401]=true,[3402]=true,[3403]=true,[3404]=true,[3405]=true,[3406]=true,[3407]=true,[3408]=true,[3409]=true,[3758]=true,[3759]=true,[3760]=true,[3768]=true,[3769]=true,[3770]=true,[3771]=true,[3772]=true,[3773]=true,[3774]=true,[3775]=true,[3776]=true,[3777]=true,[3778]=true,[3780]=true,[3783]=true,[3786]=true,[3788]=true,[3789]=true,[3790]=true,[3791]=true,[3792]=true,[3793]=true,[3794]=true,[3795]=true,[3796]=true,[3797]=true,[3798]=true,[3799]=true,[3800]=true,[3801]=true,[3802]=true,[3803]=true,[3995]=true,[4082]=true,[4083]=true,[4084]=true},
 -- named records that sit in no menu category: a slot can still hold one
 extra = {
 [772]={"Spoils (Ivory Chip)",1},

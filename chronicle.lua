@@ -95,6 +95,7 @@ local defaults = {
     roe_filter_mode = 1,
     active_tab = 'mission',
     show_uncompletable = false,
+    show_timed = true,      -- Records on a daily, weekly or monthly timer; false hides them (completion then only goes forward)
     share_textures = true,  -- false: keep this addon's own textures (start 'noshare'), not the shared cache
     pad = true,             -- the controller: the chord takes it (nui's pad hook, XInput only); false never hooks it
     pad_chord = 'l3+r3',    -- that chord: two buttons, a name for ui/pad.lua's pad.parse_chord ('l3+r3', 'lb+rb', 'back+start')
@@ -142,6 +143,21 @@ data.set_show_uncompletable(settings.show_uncompletable)
 -- state of packets 0x110 / 0x111 / 0x112
 roe.attach(HERE)
 app.roe = roe
+
+-- The setting "Daily, weekly and monthly records". Hiding them takes them out of the Records tree,
+-- so a Records screen may now name a sub-category that is gone: those screens leave the stack, and
+-- if one is showing, Home is.
+local function apply_timed()
+    if not roe.set_show_timed(settings.show_timed ~= false) then return end
+    local R = {rcat = true, rsub = true, robj = true}
+    local st = {}
+    for _, e in ipairs(app.stack) do
+        if not R[e.name] then st[#st + 1] = e end
+    end
+    app.stack = st
+    if R[app.view.name] then app:home() end
+end
+apply_timed()
 
 -- quest step progress: observed read-only, kept per character in data/progress/
 app.progress = progress
@@ -827,6 +843,9 @@ app.prefs = {
         if key == 'visible_on_load' or key == 'show_uncompletable' or key == 'auto_hide' then
             settings[key] = not settings[key]
             if key == 'show_uncompletable' then data.set_show_uncompletable(settings[key]) end
+        elseif key == 'show_timed' then
+            settings.show_timed = settings.show_timed == false
+            apply_timed()
         elseif key == 'size' then
             settings.size = math.max(0.5, math.min(3, math.floor(((settings.size or 1) + 0.1 * (step or 1)) * 10 + 0.5) / 10))
             apply_view()
@@ -1019,6 +1038,7 @@ windower.register_event('login', function(name)
         app.settings = settings
     end
     data.set_show_uncompletable(settings.show_uncompletable)
+    apply_timed()
     if win then
         -- review LIFE-9: the new character's window type pin; texture sharing is chosen at start, so a change waits for a reload
         local wt = nui.wt.type
@@ -1117,6 +1137,7 @@ local HELP = {
     '  //%s scale one | ui | sim <w> <h> | auto | off',
     '  //%s wintype auto | 1-8',
     '  //%s uncompletable   toggle uncompletable quests',
+    '  //%s timed [on | off]   show daily, weekly and monthly records',
     '  //%s pad [on | off | status]   take the controller (L3+R3, or your chord, does too)',
     '  //%s pad chord [name]   the two buttons that take it: l3+r3, lb+rb, back+start ...',
     '  //%s nav [on | off | status | key <name>]   take the keyboard\'s arrows (the nav key, Ctrl+K, does too)',
@@ -1207,6 +1228,14 @@ windower.register_event('addon command', function(...)
         data.set_show_uncompletable(settings.show_uncompletable)
         save()
         say('uncompletable ' .. (settings.show_uncompletable and 'shown' or 'hidden'))
+        refresh()
+    elseif cmd == 'timed' then
+        if a == 'on' or a == 'off' then settings.show_timed = a == 'on'
+        elseif a then say('timed [on | off]', 167) return
+        else settings.show_timed = settings.show_timed == false end
+        save()
+        apply_timed()
+        say('daily, weekly and monthly records ' .. (settings.show_timed ~= false and 'shown' or 'hidden'))
         refresh()
     elseif cmd == 'progress' then
         if a == 'log' then progress.recent(tonumber(b) or 10)

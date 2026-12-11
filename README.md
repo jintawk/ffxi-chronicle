@@ -251,6 +251,7 @@ Ctrl+K no longer takes the keys, and the Settings screen has the same switch.
 | `//cr scale one \| ui \| sim <w> <h> \| auto \| off` | Draw scale: 1:1, the game's UI size, or a simulated screen |
 | `//cr wintype auto \| 1-8` | Follow the game's window style, or pin one |
 | `//cr uncompletable` | Show quests that can no longer be done |
+| `//cr timed [on \| off]` | Show the daily, weekly and monthly records (on by default) |
 | `//cr pad [on \| off \| status]` | Take or give back the controller (as L3 + R3), turn it on or off, or say why it is not working |
 | `//cr pad chord [name]` | Name the chord that takes the controller, or choose two other buttons (`lb+rb`) |
 | `//cr nav [on \| off \| status \| key <name>]` | Take or give back the keyboard's arrow keys (as Ctrl+K), turn the nav key on or off, say how Chronicle keeps the keys from the game, or choose another key |
@@ -310,6 +311,10 @@ that adds objectives or a whole category needs no new Chronicle.
 
 ![A category, one row per sub-category](media/records-category.png)
 
+- **Daily, weekly and monthly records** (the 87 the game marks (D), (W) or (M)) are completed and then
+  reset, so their tick can go backwards. They are shown by default; set "Daily, weekly, monthly
+  records" to Hidden (Settings, General) or use `//cr timed off` for a view where completion only goes
+  forward. Hidden, they leave every list and total, and so does a sub-category with nothing else in it.
 - **The list** inside a sub-category searches, sorts and filters like any other list in Chronicle, and marks a repeatable record with a second square behind its status.
 
 ![The objectives of one sub-category](media/records-list.png)
