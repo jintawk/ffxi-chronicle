@@ -3,7 +3,10 @@
 return {
 [1093]={d="Defeat the requisite number of Lv.102+ enemies while in a party with an alter ego.\nSpecial Reward: Unlock Trust Ascension Slot 2",s=100,x=1000,c=500,a=0},
 [1094]={d="Defeat the requisite number of Lv.104+ enemies while in a party with two or more alter egos.\nSpecial Reward: Unlock Trust Ascension Slot 3",s=100,x=2000,c=1000,a=0},
+[1095]={d="Defeat the requisite number of Lv.106+ enemies while in a party with two or more alter egos.\nSpecial Reward: Unlock Trust Ascension Slot 4",s=100,x=3000,c=1500,a=0},
 [1102]={d="Defeat the requisite number of Lv.101+ enemies while in a party with an alter ego.\nSpecial Reward: Trust Ascension Slot 1 Level Increase",s=100,x=1100,c=600,a=0},
 [1103]={d="Defeat the requisite number of Lv.102+ enemies while in a party with an alter ego.\nSpecial Reward: Trust Ascension Slot 1 Level Increase",s=100,x=1200,c=700,a=0},
 [1109]={d="Defeat the requisite number of Lv.103+ enemies while in a party with an alter ego.\nSpecial Reward: Trust Ascension Slot 2 Level Increase",s=100,x=1100,c=600,a=0},
+[1110]={d="Defeat the requisite number of Lv.104+ enemies while in a party with an alter ego.\nSpecial Reward: Trust Ascension Slot 2 Level Increase",s=100,x=1200,c=700,a=0},
+[1116]={d="Defeat the requisite number of Lv.105+ enemies while in a party with two or more alter egos.\nSpecial Reward: Trust Ascension Slot 3 Level Increase",s=100,x=2100,c=1100,a=0},
 }

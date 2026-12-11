@@ -50,7 +50,7 @@ for ci, c in ipairs(ix.cats) do
         end
     end
 end
-check('112 sub-categories', subs == 112, subs)
+check('113 sub-categories', subs == 113, subs)
 check('counts agree with the tree', ix.counts.objectives == objs and ix.counts.subcategories == subs,
       ix.counts.objectives .. ' vs ' .. objs)
 check('no objective sits in two places', dupes == 0, dupes)
@@ -376,7 +376,7 @@ for qn = 0, 3 do roe.on_packet(0x112, pkt112(qn, {})) end
 local fresh = roe.summary()
 check('with nothing done the tree is nearly all locked', fresh.total < 200 and fresh.total > 0,
       fresh.total)
-check('and the pool is still the whole catalogue', fresh.pool == 1508, fresh.pool)
+check('and the pool is still the whole catalogue', fresh.pool == 1511, fresh.pool)
 check('Tutorial is the category that is open', fresh.cats[1].total > 0 and fresh.cats[1].name == 'Tutorial',
       fresh.cats[1].name .. ' ' .. fresh.cats[1].total)
 
@@ -445,7 +445,7 @@ check('the overall figure is the sum of the categories', add_total == sum.total 
       and add_done == sum.completed)
 check('locked and counted make up the pool', sum.total + sum.locked == sum.pool,
       sum.total .. ' + ' .. sum.locked .. ' vs ' .. sum.pool)
-check('the pool is the whole catalogue whatever the state', sum.pool == 1508, sum.pool)
+check('the pool is the whole catalogue whatever the state', sum.pool == 1511, sum.pool)
 
 -- status: the five states, and a repeatable that is done and running again
 roe.reset()

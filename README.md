@@ -31,7 +31,7 @@ game's interface, in whichever of the eight window styles you have set in the ga
 
 ## Features
 
-- Completion for 11 quest areas, 15 mission storylines and all 1,508 Records of Eminence
+- Completion for 11 quest areas, 15 mission storylines and all 1,511 Records of Eminence
   objectives, read from the game's own quest log and record log
 - A home screen with Missions, Quests and Records tabs, overall completion, a card per area, and
   what is in progress with the next step of each
@@ -296,7 +296,7 @@ them and finishing them.
 ![The Records home, with a card per category](media/records-home.png)
 
 The Records tab is the game's own Records of Eminence menu with gauges on it: twelve categories,
-112 sub-categories, 1,508 objectives, all read out of the game's own data files, so a game update
+113 sub-categories, 1,511 objectives, all read out of the game's own data files, so a game update
 that adds objectives or a whole category needs no new Chronicle.
 
 - **Done or not done** comes from the record log the server sends on every zone, which covers every
