@@ -4,7 +4,7 @@
 -- levels, and the name of every record a gate names.
 return {
 version = 1,
-counts = {categories = 12, subcategories = 113, objectives = 1511},
+counts = {categories = 12, subcategories = 113, objectives = 1517},
 cats = {
 {n="Tutorial",f="roe/c01.lua",g={},subs={
 {n="Basics",h="First Step Forward, All for One, Vanquish One Enemy, Undertake a FoV Training Regime +12 more",g={},o={1,5,2,3,4,11,1061,932,933,934,935,936,937,499,1447,1448}},
@@ -141,7 +141,7 @@ cats = {
 {n="RoE Quests 3",h="Quell Your Rage, Temper Your Arrogance, Stifle Your Envy, Overcome Your Cowardice +4 more",g={69605},o={964,965,966,967,968,1444,1445,1446}},
 {n="RoE Quests 4",h="I -> XV",g={65537,69588},o={3789,3790,3791,3792,3793,3794,3795,3796,3797,3798,3799,3800,3801,3802,3803}},
 {n="Daily Objectives",h="Vanquish Multiple Enemies, Buff Allies, Heal for 500+ HP",g={65537},o={4082,4083,4084}},
-{n="Monthly Objectives",h="Grow and Harvest, Experience Chains, Wanted, High-Tier Mission Battlefields",g={65537},o={3780,3783,3786,3788}},
+{n="Monthly Objectives",h="Mog Garden Items, Coalition Assignments, Delve, Gobbie Mystery Box +6 more",g={65537},o={3781,3784,3787,3779,3782,3785,3780,3783,3786,3788}},
 }},
 },
 -- objective -> name
@@ -1653,6 +1653,12 @@ name = {
 [4082]="Vanquish Multiple Enemies (D)",
 [4083]="Buff Allies (D)",
 [4084]="Heal for 500+ HP (D)",
+[3781]="Mog Garden Items (M)",
+[3784]="Coalition Assignments (M)",
+[3787]="Delve (M)",
+[3779]="Gobbie Mystery Box (M)",
+[3782]="Chocobo Races (M)",
+[3785]="Walk of Echoes (M)",
 [3780]="Grow and Harvest (M)",
 [3783]="Experience Chains (M)",
 [3786]="Wanted (M)",
@@ -2352,6 +2358,9 @@ goal = {
 [4082]=30,
 [4083]=20,
 [4084]=30,
+[3781]=3,
+[3787]=2000,
+[3779]=3,
 },
 -- the repeatable objectives
 rep = {
@@ -4344,6 +4353,12 @@ gates = {
 [4082]={65537},
 [4083]={65537},
 [4084]={65537},
+[3781]={65537},
+[3784]={65537},
+[3787]={65537},
+[3779]={65537},
+[3782]={65537},
+[3785]={65537},
 [3780]={65537},
 [3783]={65537},
 [3786]={65537},
@@ -4699,7 +4714,11 @@ gate_names = {
 [4087]="Unlocking Scenarios IX",
 },
 -- objectives on a daily, weekly or monthly timer (hidden when Settings says so)
-timed = {[3360]=true,[3361]=true,[3362]=true,[3363]=true,[3364]=true,[3365]=true,[3366]=true,[3367]=true,[3368]=true,[3369]=true,[3370]=true,[3371]=true,[3372]=true,[3373]=true,[3374]=true,[3375]=true,[3376]=true,[3377]=true,[3378]=true,[3379]=true,[3380]=true,[3381]=true,[3382]=true,[3383]=true,[3384]=true,[3385]=true,[3386]=true,[3387]=true,[3388]=true,[3389]=true,[3390]=true,[3391]=true,[3392]=true,[3393]=true,[3394]=true,[3395]=true,[3396]=true,[3397]=true,[3398]=true,[3399]=true,[3400]=true,[3401]=true,[3402]=true,[3403]=true,[3404]=true,[3405]=true,[3406]=true,[3407]=true,[3408]=true,[3409]=true,[3758]=true,[3759]=true,[3760]=true,[3768]=true,[3769]=true,[3770]=true,[3771]=true,[3772]=true,[3773]=true,[3774]=true,[3775]=true,[3776]=true,[3777]=true,[3778]=true,[3780]=true,[3783]=true,[3786]=true,[3788]=true,[3789]=true,[3790]=true,[3791]=true,[3792]=true,[3793]=true,[3794]=true,[3795]=true,[3796]=true,[3797]=true,[3798]=true,[3799]=true,[3800]=true,[3801]=true,[3802]=true,[3803]=true,[3995]=true,[4082]=true,[4083]=true,[4084]=true},
+timed = {[3360]=true,[3361]=true,[3362]=true,[3363]=true,[3364]=true,[3365]=true,[3366]=true,[3367]=true,[3368]=true,[3369]=true,[3370]=true,[3371]=true,[3372]=true,[3373]=true,[3374]=true,[3375]=true,[3376]=true,[3377]=true,[3378]=true,[3379]=true,[3380]=true,[3381]=true,[3382]=true,[3383]=true,[3384]=true,[3385]=true,[3386]=true,[3387]=true,[3388]=true,[3389]=true,[3390]=true,[3391]=true,[3392]=true,[3393]=true,[3394]=true,[3395]=true,[3396]=true,[3397]=true,[3398]=true,[3399]=true,[3400]=true,[3401]=true,[3402]=true,[3403]=true,[3404]=true,[3405]=true,[3406]=true,[3407]=true,[3408]=true,[3409]=true,[3758]=true,[3759]=true,[3760]=true,[3768]=true,[3769]=true,[3770]=true,[3771]=true,[3772]=true,[3773]=true,[3774]=true,[3775]=true,[3776]=true,[3777]=true,[3778]=true,[3779]=true,[3780]=true,[3781]=true,[3782]=true,[3783]=true,[3784]=true,[3785]=true,[3786]=true,[3787]=true,[3788]=true,[3789]=true,[3790]=true,[3791]=true,[3792]=true,[3793]=true,[3794]=true,[3795]=true,[3796]=true,[3797]=true,[3798]=true,[3799]=true,[3800]=true,[3801]=true,[3802]=true,[3803]=true,[3995]=true,[4082]=true,[4083]=true,[4084]=true},
+-- the Monthly Objectives: the group each record belongs to (* = every month), and the
+-- sub-category hint for each group; core/roe.lua keeps the current month's group
+monthly = {node = 0xF2A9, group = {[3779]="B",[3780]="C",[3781]="A",[3782]="B",[3783]="C",[3784]="A",[3785]="B",[3786]="C",[3787]="A",[3788]="*"},
+  hint = {A="Mog Garden Items, Coalition Assignments, Delve, High-Tier Mission Battlefields",B="Gobbie Mystery Box, Chocobo Races, Walk of Echoes, High-Tier Mission Battlefields",C="Grow and Harvest, Experience Chains, Wanted, High-Tier Mission Battlefields"}},
 -- named records that sit in no menu category: a slot can still hold one
 extra = {
 [772]={"Spoils (Ivory Chip)",1},

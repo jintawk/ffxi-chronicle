@@ -35,6 +35,7 @@
 ]]
 
 local P = require('core/roe_packets')
+local roe_dat = require('core/roe_dat')
 
 local roe = {}
 
@@ -98,6 +99,7 @@ end
 -- so every list, count and total leaves them out, and a sub-category or category with nothing
 -- else in it goes as well.
 local show_timed = true
+local index_group, group_checked = nil, nil   -- the calendar fallback's month, and its last check
 
 function roe.show_timed() return show_timed end
 
@@ -108,6 +110,7 @@ function roe.set_show_timed(v)
     if v == show_timed then return false end
     show_timed = v
     index, index_tried, cats, order, where = nil, false, {}, {}, nil
+    index_group, group_checked = nil, nil
     dirty()
     return true
 end
@@ -140,10 +143,112 @@ local function without_timed(ix)
     ix.cats = out
 end
 
+-- The Monthly Objectives rotate through three groups (the index's `monthly`: A, B, C, plus one
+-- record offered every month), and only the group on offer is kept in the tree. Which group that is
+-- comes from the game's own files: each monthly version update rewrites the Monthly Objectives node
+-- of the menu tree, so the group changes on the day the client is patched, which is rarely the 1st
+-- (core/roe_dat.lua). The records the game offers also carry this month's exact text, which is used
+-- in place of the catalogue's (High-Tier Mission Battlefields names a different battlefield every
+-- month). Only when the files cannot be read does the calendar decide: A in January, April, July and
+-- October, B the month after, C the month after that, the month turning at midnight in Japan.
+roe.now = os.time               -- the clock (tests set it)
+roe.game_dir = nil              -- the game's install folder, for its files (chronicle.lua sets it)
+local live_text = {}            -- objective id -> this month's record, read from the game's files
+local monthly_source = nil      -- 'game' or 'calendar', for the tree last built
+
+function roe.set_game_dir(d)
+    roe.game_dir = d
+    index, index_tried, cats, order, where = nil, false, {}, {}, nil
+    dirty()
+end
+function roe.monthly_source() return monthly_source end
+local GROUPS = {'A', 'B', 'C'}
+function roe.monthly_group(t)
+    local d = os.date('!*t', (t or roe.now()) + 9 * 3600)
+    return GROUPS[(d.month - 1) % 3 + 1]
+end
+
+-- the objectives the game itself offers this month, in its order, or nil when its files cannot say
+local function from_game(ix, m)
+    if not (roe.game_dir and m.node) then return nil end
+    local ok, ids = pcall(roe_dat.node, roe.game_dir, m.node)
+    if not ok or not ids or #ids == 0 then return nil end
+    local recs = {}
+    for _, oid in ipairs(ids) do
+        local okr, r = pcall(roe_dat.record, roe.game_dir, oid)
+        if okr and r then recs[oid] = r end
+    end
+    return ids, recs
+end
+
+local function this_month(ix)
+    local m = ix.monthly
+    if not m then return end
+    live_text = {}
+    local ids, recs = from_game(ix, m)
+    for _, c in ipairs(ix.cats) do
+        for _, sub in ipairs(c.subs) do
+            local touched, gates = false, nil
+            for _, oid in ipairs(sub.o) do
+                if m.group[oid] then touched, gates = true, ix.gates[oid] end
+            end
+            if touched then
+                if ids then
+                    -- the game's list, in the game's order; a record the catalogue lacks (added
+                    -- after Chronicle was built) is named from the game's files
+                    local names, groups = {}, {}
+                    for _, oid in ipairs(ids) do
+                        local r = recs[oid]
+                        if r then
+                            live_text[oid] = r
+                            if not ix.name[oid] then
+                                ix.name[oid], ix.goal[oid], ix.gates[oid] = r.name, r.goal, gates
+                                if r.name:find('%(M%)%s*$') then ix.timed[oid] = true end
+                            end
+                        end
+                        names[#names + 1] = (ix.name[oid] or ('Record ' .. oid)):gsub('%s*%(M%)%s*$', '')
+                        local g = m.group[oid]
+                        if g and g ~= '*' then groups[g] = true end
+                    end
+                    local only = next(groups)
+                    local single = only and next(groups, only) == nil
+                    sub.o = ids
+                    sub.h = single and m.hint[only] or table.concat(names, ', ')
+                    sub.ht = nil
+                    monthly_source = 'game'
+                else
+                    local g = roe.monthly_group()
+                    index_group = g
+                    local keep = {}
+                    for _, oid in ipairs(sub.o) do
+                        local og = m.group[oid]
+                        if not og or og == '*' or og == g then keep[#keep + 1] = oid end
+                    end
+                    sub.o, sub.h, sub.ht = keep, m.hint[g] or sub.h, nil
+                    monthly_source = 'calendar'
+                end
+            end
+        end
+    end
+end
+
 function roe.index()
+    -- a month that has turned since the tree was built (calendar fallback only: the game's files
+    -- change only when the client is patched, which is before it starts): at most one look a minute
+    if index and index_group and monthly_source == 'calendar' then
+        local now = roe.now()
+        if not group_checked or now - group_checked >= 60 or now < group_checked then
+            group_checked = now
+            if roe.monthly_group(now) ~= index_group then
+                index, index_tried, cats, order, where = nil, false, {}, {}, nil
+                dirty()
+            end
+        end
+    end
     if index or index_tried then return index end
     index_tried = true
     index = read('roe/index.lua')
+    if index then this_month(index) end
     if index and not show_timed then without_timed(index) end
     if index then
         where = {}
@@ -212,6 +317,11 @@ function roe.objective(oid)
     if e then
         o.desc, o.sparks, o.exp, o.cp, o.acc = e.d, e.s, e.x, e.c, e.a
         o.wrap, o.wrap_name = e.w, e.wn
+    end
+    -- this month's own text, from the game's files, wins over the catalogue's
+    local l = live_text[oid]
+    if l and ci then
+        o.desc, o.goal, o.sparks, o.exp, o.cp, o.acc = l.desc, l.goal > 0 and l.goal or o.goal, l.sparks, l.exp, l.cp, l.acc
     end
     return o
 end

@@ -56,6 +56,66 @@ def timed(name):
     return bool(TIMED.search(name or ''))
 
 
+# The Monthly Objectives rotate through three groups by calendar month (BG-wiki, Records of
+# Eminence, "Monthly Objective Rotation"), with High-Tier Mission Battlefields in every month:
+#
+#     A  January, April, July, October      B  February, May, August, November
+#     C  March, June, September, December
+#
+# The client carries only the current month's group (the other records are blank), so the text of
+# all three is kept here; a record the installed client does carry is taken from the client. The
+# addon reads the Monthly Objectives node of the player's own installed client to learn which
+# records are offered now (core/roe_dat.lua), the calendar only as a fallback, so the catalogue
+# need not be rebuilt every month: the node id is written into the index for it. The battlefield High-Tier Mission Battlefields asks for changes from month to month, so
+# that record always gets a description that names none.
+MONTHLY = {'A': (3781, 3784, 3787), 'B': (3779, 3782, 3785), 'C': (3780, 3783, 3786)}
+MONTHLY_EVERY = (3788,)
+MONTHLY_TEXT = {
+    # id: name, description, goal, sparks, exp, capacity, accolades
+    3781: ('Mog Garden Items (M)', '(Monthly) Acquire items that have washed ashore in your Mog Garden the '
+           'requisite number of times.\nSpecial reward: 10 deeds of heroism, Trust Primer.', 3, 50, 500, 500, 0),
+    3784: ('Coalition Assignments (M)', '(Monthly) Complete coalition assignments the requisite number of '
+           'times.\nSpecial reward: 10 deeds of heroism, Trust Primer.', 1, 100, 1000, 1000, 0),
+    3787: ('Delve (M)', '(Monthly) Acquire the requisite amount of mweya plasm from sources other than '
+           'A.M.A.N. vouchers.\nSpecial reward: 10 deeds of heroism, Trust Primer.', 2000, 200, 2000, 2000, 0),
+    3779: ('Gobbie Mystery Box (M)', '(Monthly) Spin the special dial of the Gobbie Mystery Box the '
+           'requisite number of times.\nSpecial reward: 10 deeds of heroism, Trust Primer', 3, 50, 500, 500, 0),
+    3782: ('Chocobo Races (M)', '(Monthly) Spectate chocobo races from the stands of the Chocobo Circuit '
+           'the requisite number of times.\nSpecial reward: 10 deeds of heroism, Trust Primer', 1, 100, 1000, 1000, 0),
+    3785: ('Walk of Echoes (M)', '(Monthly) Open treasure coffers in the Walk of Echoes the requisite '
+           'number of times.\nSpecial reward: 10 deeds of heroism, Trust Primer.', 1, 200, 2000, 2000, 0),
+    3780: ('Grow and Harvest (M)', '(Monthly) Harvest items you have grown in your Mog House the requisite '
+           'number of times.\nSpecial reward: 10 deeds of heroism, Trust Primer', 1, 50, 500, 500, 0),
+    3783: ('Experience Chains (M)', '(Monthly) Defeat monsters and achieve an experience chain of 5 the '
+           'requisite number of times.\nSpecial reward: 10 deeds of heroism, Trust Primer', 1, 100, 1000, 1000, 0),
+    3786: ('Wanted (M)', '(Monthly) Defeat monsters in Wanted battles the requisite number of times.'
+           '\nSpecial reward: 10 deeds of heroism, Trust Primer.', 1, 200, 2000, 2000, 0),
+}
+MONTHLY_HTMB_DESC = ('(Monthly) Emerge victorious from this month\'s High-Tier Mission Battlefield, on any '
+                     'difficulty level, the requisite number of times. The battlefield changes every month.'
+                     '\nSpecial Reward: 10 deeds of heroism, Trust Primer.')
+
+
+def monthly_merge(cats, recs):
+    """Every group's records into the Monthly Objectives sub-category, with their text."""
+    group_ids = set(i for g in MONTHLY.values() for i in g)
+    for oid, (name, desc, goal, sp, ex, cp, ac) in MONTHLY_TEXT.items():
+        if oid not in recs:
+            recs[oid] = {'name': name, 'desc': desc, 'added': 0, 'rep': False, 'goal': goal,
+                         'sparks': sp, 'exp': ex, 'cp': cp, 'acc': ac}
+    for oid in MONTHLY_EVERY:
+        if oid in recs:
+            recs[oid]['desc'] = MONTHLY_HTMB_DESC
+    for c in cats:
+        for sub in c['subs']:
+            if any(oid in group_ids for oid, _ in sub['objs']):
+                gates = sub['objs'][0][1]
+                ids = [i for k in sorted(MONTHLY) for i in MONTHLY[k]] + list(MONTHLY_EVERY)
+                sub['objs'] = [(i, gates) for i in ids]
+                return sub
+    return None
+
+
 # ---------------------------------------------------------------------------
 # text
 # ---------------------------------------------------------------------------
@@ -357,6 +417,7 @@ def main():
     cats = load_tree(a.tree)
     names = load_names(a.records)
     recs = load_records(a.records)
+    monthly_sub = monthly_merge(cats, recs)
     entries = chronicle_entries(root)
 
     # every record a gate names, at any level: a locked objective can then say what unlocks it;
@@ -501,6 +562,17 @@ def main():
         tl = sorted(oid for oid in recs if timed(recs[oid]['name']))
         f.write('-- objectives on a daily, weekly or monthly timer (hidden when Settings says so)\n')
         f.write('timed = {%s},\n' % ','.join('[%d]=true' % o for o in tl))
+        if monthly_sub:
+            f.write('-- the Monthly Objectives: the group each record belongs to (* = every month), and the\n')
+            f.write('-- sub-category hint for each group; core/roe.lua keeps the current month\'s group\n')
+            grp = {i: k for k, ids in MONTHLY.items() for i in ids}
+            grp.update({i: '*' for i in MONTHLY_EVERY})
+            f.write('monthly = {node = 0x%X, group = {%s},\n' % (monthly_sub['id'], ','.join('[%d]="%s"' % (i, grp[i]) for i in sorted(grp))))
+            hints = []
+            for k in sorted(MONTHLY):
+                h, _ = hint([recs[i]['name'] for i in MONTHLY[k] + MONTHLY_EVERY])
+                hints.append('%s=%s' % (k, q(h)))
+            f.write('  hint = {%s}},\n' % ','.join(hints))
         f.write('-- named records that sit in no menu category: a slot can still hold one\n')
         f.write('extra = {\n')
         for oid in extra:

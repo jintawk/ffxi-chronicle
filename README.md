@@ -315,6 +315,9 @@ that adds objectives or a whole category needs no new Chronicle.
   reset, so their tick can go backwards. They are hidden by default, so completion only goes forward:
   every list and total leaves them out, and so does a sub-category with nothing else in it. Set "Daily,
   weekly, monthly records" to Shown (Settings, General) or use `//cr timed on` to see them.
+  The Monthly Objectives are the ones your own game client offers this month, read from its files
+  when Chronicle loads, so they change on the day the monthly update is installed, with that month's
+  own text, and need no new version of Chronicle.
 - **The list** inside a sub-category searches, sorts and filters like any other list in Chronicle, and marks a repeatable record with a second square behind its status.
 
 ![The objectives of one sub-category](media/records-list.png)

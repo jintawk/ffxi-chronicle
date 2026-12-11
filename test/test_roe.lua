@@ -506,7 +506,8 @@ for oid, nm in pairs(ix.name) do
         check('timed: ' .. nm .. ' is in the set', ix.timed[oid] == true)
     end
 end
-check('timed: 87 objectives, every one tagged by the client', ntimed == 87 and tagged == 87, ntimed .. ' / ' .. tagged)
+-- 87 in any one month: the catalogue holds all three monthly groups, 6 of which are out of season
+check('timed: 93 in the catalogue, every one tagged by the client', ntimed == 93 and tagged == 93, ntimed .. ' / ' .. tagged)
 
 roe.reset()
 for qn = 0, 3 do roe.on_packet(0x112, pkt112(qn, {1, 4082})) end
@@ -545,6 +546,167 @@ check('timed: the slot count is still the game\'s', roe.active_count() == 3, roe
 roe.set_show_timed(true)
 check('timed: shown again, the whole catalogue is back', roe.summary().pool == 1511 and roe.locate(4082) ~= nil,
       roe.summary().pool)
+
+---------------------------------------------------------------------------
+-- 5c. the Monthly Objectives follow the calendar (three groups, Japan time)
+---------------------------------------------------------------------------
+
+do
+    local function at(y, m, d, h)   -- a UTC time
+        return os.time({year = y, month = m, day = d, hour = h or 12}) - (os.time() - os.time(os.date('!*t')))
+    end
+    check('monthly: January is A', roe.monthly_group(at(2027, 1, 15)) == 'A')
+    check('monthly: February is B', roe.monthly_group(at(2027, 2, 15)) == 'B')
+    check('monthly: December is C', roe.monthly_group(at(2026, 12, 15)) == 'C')
+    check('monthly: October is A', roe.monthly_group(at(2026, 10, 15)) == 'A')
+    check('monthly: 15:00 UTC on 31 December is already January in Japan',
+          roe.monthly_group(at(2026, 12, 31, 15)) == 'A', roe.monthly_group(at(2026, 12, 31, 15)))
+    check('monthly: 14:00 UTC on 31 December is still December in Japan',
+          roe.monthly_group(at(2026, 12, 31, 14)) == 'C')
+
+    local function monthly_ids()
+        local ci, si = roe.locate(3788)
+        local out = {}
+        for _, oid in ipairs(roe.index().cats[ci].subs[si].o) do out[#out + 1] = oid end
+        return table.concat(out, ','), roe.index().cats[ci].subs[si].h
+    end
+    local real = roe.now
+    local t = at(2026, 12, 15)
+    roe.now = function() return t end
+    roe.set_show_timed(false) roe.set_show_timed(true)        -- read the index again under this clock
+    local ids, h = monthly_ids()
+    check('monthly: December shows group C and the battlefields', ids == '3780,3783,3786,3788', ids)
+    check('monthly: with its own hint', h:find('Grow and Harvest', 1, true) == 1, h)
+    check('monthly: the pool is the same size every month', roe.summary().pool == 1511, roe.summary().pool)
+    t = at(2027, 1, 2)
+    ids, h = monthly_ids()
+    check('monthly: the month turns while running, and January shows group A', ids == '3781,3784,3787,3788', ids)
+    check('monthly: with A\'s hint', h:find('Mog Garden Items', 1, true) == 1, h)
+    check('monthly: an out-of-season record has no place', roe.locate(3780) == nil)
+    check('monthly: and the pool is unchanged', roe.summary().pool == 1511, roe.summary().pool)
+    local o = roe.objective(3787)
+    check('monthly: Delve has its text and goal', o and o.goal == 2000 and o.desc and o.desc:find('mweya', 1, true) ~= nil)
+    t = at(2027, 2, 2)
+    ids = monthly_ids()
+    check('monthly: February shows group B', ids == '3779,3782,3785,3788', ids)
+    roe.now = real
+    roe.set_show_timed(false) roe.set_show_timed(true)
+end
+
+---------------------------------------------------------------------------
+-- 5d. the Monthly Objectives from the game's own files (core/roe_dat.lua)
+---------------------------------------------------------------------------
+
+do
+    local D = dofile('core/roe_dat.lua')
+    local UNIX = package.config:sub(1, 1) == '/'
+    local function monthly()
+        local ci, si = roe.locate(3788)
+        local sub = roe.index().cats[ci].subs[si]
+        return table.concat(sub.o, ','), sub.h
+    end
+
+    -- a fake install: VTABLE, FTABLE, and the two files, holding the records given
+    local function enc(sv)
+        local t = {}
+        for i = 1, #sv do local b = sv:byte(i) t[i] = string.char(math.floor(b / 8) + (b * 32) % 256) end
+        return table.concat(t)
+    end
+    local function le(n, w)
+        local t = {}
+        for i = 1, w do t[i] = string.char(n % 256) n = math.floor(n / 256) end
+        return table.concat(t)
+    end
+    local function put(path, at, bytes)
+        local f = io.open(path, 'r+b') or io.open(path, 'wb')
+        f:seek('set', at) f:write(bytes) f:close()
+    end
+    local function fake_install(ids, recs)
+        local S = UNIX and '/' or '\\'
+        local dir = (os.getenv('TEMP') or os.getenv('TMPDIR') or '/tmp') .. S .. 'cr_roe_dat_' .. tostring(os.time())
+                    .. '_' .. math.random(1e6)
+        if UNIX then os.execute('mkdir -p "' .. dir .. '/ROM/1" >/dev/null 2>&1')
+        else os.execute('mkdir "' .. dir .. '\\ROM\\1" >nul 2>nul') end
+        put(dir .. S .. 'VTABLE.DAT', 0xD978, '\1\1')
+        put(dir .. S .. 'FTABLE.DAT', 0xD978 * 2, le(128 + 2, 2) .. le(128 + 1, 2))
+        local node = le(0xF2A9, 2) .. le(0, 2) .. le(#ids, 2) .. le(0, 2)
+        for _, oid in ipairs(ids) do node = node .. le(0xE000 + oid, 2) .. string.rep('\0', 18) end
+        put(dir .. S .. 'ROM' .. S .. '1' .. S .. '1.DAT', (0xF2A9 - 0xF200) * 0x1400, enc(node .. string.rep('\0', 0x1400 - #node)))
+        for oid, r in pairs(recs) do
+            local hdr = le(0xE000 + oid, 4) .. le(0, 4) .. le(0, 4) .. le(r.goal, 4) .. le(r.sparks, 4)
+                        .. le(r.exp, 4) .. le(r.cp, 4) .. le(0, 4)
+            local texts = {r.name, r.name, '.', '', r.desc}
+            local block = le(#texts, 4)
+            for k = 1, #texts do block = block .. le(0x40 + (k - 1) * 0x100, 4) .. le(0, 4) end
+            block = block .. string.rep('\0', 0x40 + 0x1C - #block)
+            for k = 1, #texts do
+                local tx = texts[k] .. '\0'
+                block = block .. tx .. string.rep('\0', 0x100 - #tx)
+            end
+            local rec = hdr .. block
+            put(dir .. S .. 'ROM' .. S .. '1' .. S .. '2.DAT', oid * 0x1400, enc(rec .. string.rep('\0', 0x1400 - #rec)))
+        end
+        return dir
+    end
+
+    -- the real game, when CR_FFXI names its install folder
+    local real = os.getenv('CR_FFXI')
+    if real and D.path(real, 0xD979) and io.open(D.path(real, 0xD979), 'rb') then
+        roe.set_game_dir(real)
+        local ids = monthly()
+        check('game: the monthly group comes from the installed client', roe.monthly_source() == 'game'
+              and ids == table.concat(D.node(real, 0xF2A9), ','), ids)
+        local o = roe.objective(3788)
+        local r = D.record(real, 3788)
+        check('game: High-Tier Mission Battlefields has this month\'s own text', o and r and o.desc == r.desc, o and o.desc)
+    else
+        print('  (CR_FFXI not set to a game install: the real-files checks are skipped)')
+    end
+
+    -- a client patched to group B in December: the files win over the calendar
+    local real_now = roe.now
+    roe.now = function() return os.time({year = 2026, month = 12, day = 3, hour = 12}) end
+    local dirB = fake_install({3779, 3782, 3785, 3788}, {
+        [3779] = {name = 'Gobbie Mystery Box (M)', desc = 'Spin it.', goal = 3, sparks = 50, exp = 500, cp = 500},
+        [3782] = {name = 'Chocobo Races (M)', desc = 'Watch them.', goal = 1, sparks = 100, exp = 1000, cp = 1000},
+        [3785] = {name = 'Walk of Echoes (M)', desc = 'Open coffers.', goal = 1, sparks = 200, exp = 2000, cp = 2000},
+        [3788] = {name = 'High-Tier Mission Battlefields (M)', desc = 'Emerge victorious from \129\154Ark Angels 5.',
+                  goal = 1, sparks = 1000, exp = 5000, cp = 5000},
+    })
+    roe.set_game_dir(dirB)
+    local ids, h = monthly()
+    check('files: early December, before the patch, still shows group B', ids == '3779,3782,3785,3788'
+          and roe.monthly_source() == 'game', ids .. ' ' .. tostring(roe.monthly_source()))
+    check('files: with group B\'s hint', h:find('Gobbie Mystery Box', 1, true) == 1, h)
+    local o = roe.objective(3788)
+    check('files: the record\'s text is the game\'s, marks folded to ASCII', o and o.desc == 'Emerge victorious from *Ark Angels 5.',
+          o and o.desc)
+    check('files: and the pool is the same size', roe.summary().pool == 1511, roe.summary().pool)
+
+    -- a group the catalogue has never seen: named from the files, timed, counted
+    local dirN = fake_install({3799 + 100, 3788}, {
+        [3899] = {name = 'Something New (M)', desc = 'Do a new thing.', goal = 7, sparks = 10, exp = 10, cp = 10},
+        [3788] = {name = 'High-Tier Mission Battlefields (M)', desc = 'Win.', goal = 1, sparks = 1, exp = 1, cp = 1},
+    })
+    roe.set_game_dir(dirN)
+    ids, h = monthly()
+    check('files: a record the catalogue lacks is shown, named from the files', ids == '3899,3788'
+          and roe.index().name[3899] == 'Something New (M)' and roe.objective(3899).goal == 7, ids)
+    check('files: its hint names it', h:find('Something New', 1, true) ~= nil, h)
+    check('files: and it counts as timed', roe.index().timed[3899] == true)
+
+    -- no files: the calendar
+    roe.set_game_dir(dirB .. '_missing')
+    ids = monthly()
+    check('files: unreadable, the calendar decides (December is C)', ids == '3780,3783,3786,3788'
+          and roe.monthly_source() == 'calendar', ids)
+    roe.now = real_now
+    roe.set_game_dir(nil)
+    for _, d in ipairs({dirB, dirN}) do
+        if UNIX then os.execute('rm -rf "' .. d .. '" >/dev/null 2>&1')
+        else os.execute('rmdir /s /q "' .. d .. '" >nul 2>nul') end
+    end
+end
 
 ---------------------------------------------------------------------------
 -- 6. the screens

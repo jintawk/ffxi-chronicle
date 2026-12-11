@@ -142,6 +142,7 @@ data.set_show_uncompletable(settings.show_uncompletable)
 -- Records of Eminence: the client's own catalogue (roe/), read on first use, plus the live
 -- state of packets 0x110 / 0x111 / 0x112
 roe.attach(HERE)
+roe.set_game_dir(windower.ffxi_path)    -- which Monthly Objectives are on offer: the game's own files say
 app.roe = roe
 
 -- The setting "Daily, weekly and monthly records". Hiding them takes them out of the Records tree,
