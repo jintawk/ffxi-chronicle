@@ -374,17 +374,20 @@ roe.attach('')
 roe.reset()
 for qn = 0, 3 do roe.on_packet(0x112, pkt112(qn, {})) end
 local fresh = roe.summary()
-check('with nothing done the tree is nearly all locked', fresh.total < 200 and fresh.total > 0,
-      fresh.total)
+-- open = what the game offers now; the total counts the locked ones too
+local function open(t) return t.total - t.locked end
+check('with nothing done the tree is nearly all locked', open(fresh) < 200 and open(fresh) > 0,
+      open(fresh))
 check('and the pool is still the whole catalogue', fresh.pool == 1511, fresh.pool)
-check('Tutorial is the category that is open', fresh.cats[1].total > 0 and fresh.cats[1].name == 'Tutorial',
-      fresh.cats[1].name .. ' ' .. fresh.cats[1].total)
+check('the total counts the locked ones: the whole catalogue', fresh.total == 1511, fresh.total)
+check('Tutorial is the category that is open', open(fresh.cats[1]) > 0 and fresh.cats[1].name == 'Tutorial',
+      fresh.cats[1].name .. ' ' .. open(fresh.cats[1]))
 
 -- record 1 ("First Step Forward") is what opens ten of the twelve categories
 roe.reset()
 for qn = 0, 3 do roe.on_packet(0x112, pkt112(qn, {1})) end
 local one = roe.summary()
-check('record 1 opens most of the tree', one.total > fresh.total * 3, one.total .. ' vs ' .. fresh.total)
+check('record 1 opens most of the tree', open(one) > open(fresh) * 3, open(one) .. ' vs ' .. open(fresh))
 check('and it counts as done', roe.status(1) == 'completed', roe.status(1))
 
 -- the Unity gate: 220 objectives are offered to one Unity each
@@ -398,14 +401,14 @@ local unity8 = roe.summary()
 -- locked on it. Once it is known, the ones offered to the other eleven drop out: 220 objectives
 -- carry a Unity requirement, but they also carry the leader's rotation byte, which at 0 leaves
 -- 55 of them, five per Unity -- so a known Unity costs 50 of the 55.
-check('an unknown Unity locks nothing', no_unity.total > unity8.total,
-      no_unity.total .. ' vs ' .. unity8.total)
-check("knowing it leaves one Unity's share of the slice", no_unity.total - unity8.total == 50,
-      no_unity.total - unity8.total)
+check('an unknown Unity locks nothing', open(no_unity) > open(unity8),
+      open(no_unity) .. ' vs ' .. open(unity8))
+check("knowing it leaves one Unity's share of the slice", open(no_unity) - open(unity8) == 50,
+      open(no_unity) - open(unity8))
 roe.on_packet(0x061, string.rep('\0', 0x58) .. le32(9))
 local unity9 = roe.summary()
-check('a different Unity opens a different set, the same size', unity9.total == unity8.total,
-      unity9.total .. ' vs ' .. unity8.total)
+check('a different Unity opens a different set, the same size', open(unity9) == open(unity8),
+      open(unity9) .. ' vs ' .. open(unity8))
 
 -- the gate byte: the Unity (Shared) rotation
 roe.on_packet(0x110, pkt110(0, 0, {[0] = 3, [1] = 0}))
@@ -443,8 +446,8 @@ for ci, c in ipairs(sum.cats) do
 end
 check('the overall figure is the sum of the categories', add_total == sum.total and add_pool == sum.pool
       and add_done == sum.completed)
-check('locked and counted make up the pool', sum.total + sum.locked == sum.pool,
-      sum.total .. ' + ' .. sum.locked .. ' vs ' .. sum.pool)
+check('the total is the pool, locked ones included', sum.total == sum.pool and sum.locked < sum.pool,
+      sum.total .. ' (' .. sum.locked .. ' locked) vs ' .. sum.pool)
 check('the pool is the whole catalogue whatever the state', sum.pool == 1511, sum.pool)
 
 -- status: the five states, and a repeatable that is done and running again
@@ -795,15 +798,20 @@ for _, sz in ipairs(sizes) do
     end
 end
 
--- the setting through the addon: the command, the Settings row, and a Records screen that loses its sub-category
+-- the setting through the addon: off by default, the command, the Settings row, and a Records
+-- screen that loses its sub-category
 do
+    check('timed: off by default in the addon', app.settings.show_timed == false and app.roe.show_timed() == false)
+    check('timed: so the addon\'s catalogue is 1,424 objectives', app.roe.summary().pool == 1424, app.roe.summary().pool)
+    env.cmd('timed', 'on')
+    check('timed: //cr timed on shows them', app.settings.show_timed == true and app.roe.show_timed() == true
+          and app.roe.summary().pool == 1511, app.roe.summary().pool)
     local daily_ci, daily_si
-    for ci, c in ipairs(roe.index().cats) do
+    for ci, c in ipairs(app.roe.index().cats) do
         for si, s in ipairs(c.subs) do if s.n == 'Daily Objectives' then daily_ci, daily_si = ci, si end end
     end
     app:roe_sub(daily_ci, daily_si)
     env.frame()
-    check('timed: on by default in the addon', app.settings.show_timed == true)
     env.cmd('timed', 'off')
     check('timed: //cr timed off hides them', app.settings.show_timed == false and app.roe.show_timed() == false)
     check('timed: a Records screen whose sub-category went is replaced by Home', app.view.name == 'home', app.view.name)
@@ -811,7 +819,7 @@ do
     win:flush()
     check('timed: Home still draws', N.layers[2] ~= nil)
     env.cmd('timed')
-    check('timed: //cr timed toggles back on', app.settings.show_timed == true and app.roe.show_timed() == true)
+    check('timed: //cr timed toggles', app.settings.show_timed == true and app.roe.show_timed() == true)
     app.prefs.change('show_timed')
     check('timed: the Settings row turns it off', app.settings.show_timed == false and app.roe.show_timed() == false)
     app.prefs.change('show_timed')

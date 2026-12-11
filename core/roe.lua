@@ -27,8 +27,8 @@
       * `active` is slotted and never completed.
       * `locked` is an objective the client would not currently show, because a requirement on
         it, on its sub-category or on its category fails. Chronicle still shows it, dimmed, with
-        the record or the Unity that unlocks it, but leaves it out of the totals, so the
-        percentage is the one the game itself would show.
+        the record or the Unity that unlocks it, and counts it in the totals: "0 / 8" for a
+        sub-category of eight locked records, not "0 / 0".
       * A requirement Chronicle cannot evaluate never locks anything. That is only
         `zone_visited`, which no packet reports: those objectives are shown and counted, and
         the guide names the zone rather than claiming anything.
@@ -92,8 +92,9 @@ local function read(rel)
 end
 
 -- The objectives on a daily, weekly or monthly timer (the index's `timed` set) are completed and
--- then reset. Shown by default; the setting "Daily, weekly and monthly records" hides them, for
--- a view where completion only ever goes forward. Hidden, they are taken out of the tree itself,
+-- then reset. The addon hides them unless the setting "Daily, weekly, monthly records" is Shown,
+-- so completion only ever goes forward (this module starts with the whole catalogue; chronicle.lua
+-- applies the setting at load). Hidden, they are taken out of the tree itself,
 -- so every list, count and total leaves them out, and a sub-category or category with nothing
 -- else in it goes as well.
 local show_timed = true
@@ -410,18 +411,15 @@ end
 ---------------------------------------------------------------------------
 
 -- A list of objective ids -> completed, total, active, locked.
--- The total is what the client would currently offer this character: a locked objective is
--- left out of it, and a zone-gated one is counted in, because it is one walk away.
+-- The total is every objective in the list, locked ones included, so a sub-category of eight
+-- records reads "0 / 8" before any of them unlocks; `locked` says how many of those are locked.
 function roe.tally(ids)
     local done, total, active, locked = 0, 0, 0, 0
     for _, oid in ipairs(ids) do
-        if roe.locked(oid) then
-            locked = locked + 1
-        else
-            total = total + 1
-            if state.bits:has(oid) then done = done + 1 end
-            if state.act[oid] ~= nil then active = active + 1 end
-        end
+        total = total + 1
+        if roe.locked(oid) then locked = locked + 1 end
+        if state.bits:has(oid) then done = done + 1 end
+        if state.act[oid] ~= nil then active = active + 1 end
     end
     return {completed = done, total = total, active = active, locked = locked,
             pool = #ids, has_data = state.bits:complete()}
