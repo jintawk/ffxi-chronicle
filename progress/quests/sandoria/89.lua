@@ -26,7 +26,7 @@ return {
         {id = 's5', at = {n = 5, fp = 'trade the tavnazian mask to narcheral'},
          done = {
             {t = 'quest', completed = true, why = 'quest log: completed'},
-            {t = 'item', id = 12640, gained = true, conf = 'inferred', why = "Healer's Bliaut gained (reward)"},
+            {t = 'item', id = 12640, gained = true, after = 's3', conf = 'inferred', why = "Healer's Bliaut gained (reward)"},
          },
          reach = {{t = 'event', zone = 231, event = 692, why = 'Narcheral 692: plays even with no free slot (the quest then stays open)'}}},
     },

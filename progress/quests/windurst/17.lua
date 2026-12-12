@@ -44,7 +44,7 @@ return {
             {t = 'event', zone = 238, event = 362, why = 'Kerutoto 362: only at Prog 3 (Blue Ribbon received), completes'},
             {t = 'chat', re = 'You were able to purify that cursed ribbon%?', why = 'Kerutoto 362 (say #8155)'},
             {t = 'quest', completed = true, why = 'quest log: completed'},
-            {t = 'item', id = 12521, gained = true, conf = 'inferred', why = 'Blue Ribbon gained (items can come from elsewhere)'},
+            {t = 'item', id = 12521, gained = true, after = 's7', conf = 'inferred', why = 'Blue Ribbon gained (items can come from elsewhere)'},
          }},
     },
 }

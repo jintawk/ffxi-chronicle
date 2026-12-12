@@ -56,7 +56,7 @@ return {
         {id = 's7', at = {n = 7, fp = 'check the again after about a'},
          done = {
             {t = 'quest', completed = true, why = 'quest log: completed'},
-            {t = 'item', id = 14093, gained = true, conf = 'inferred', why = "Warlock's Boots gained (reward)"},
+            {t = 'item', id = 14093, gained = true, after = 's6', conf = 'inferred', why = "Warlock's Boots gained (reward)"},
          }},
     },
 }

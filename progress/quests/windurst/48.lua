@@ -30,7 +30,7 @@ return {
         {id = 's4', at = {n = 4, fp = 'trade the rose wand oak staff'},
          done = {
             {t = 'quest', completed = true, why = 'quest log: completed'},
-            {t = 'item', id = 12750, gained = true, conf = 'inferred', why = 'New Moon Armlets gained (reward) (items can come from elsewhere)'},
+            {t = 'item', id = 12750, gained = true, after = 's1', conf = 'inferred', why = 'New Moon Armlets gained (reward) (items can come from elsewhere)'},
             {t = 'event', zone = 240, event = 267, conf = 'inferred', why = 'Hakkuru-Rinkuru 267: second reward, only once completed'},
          },
          reach = {{t = 'event', zone = 240, event = 265, why = 'Hakkuru-Rinkuru 265: the three items traded (also plays with a full bag)'}}},

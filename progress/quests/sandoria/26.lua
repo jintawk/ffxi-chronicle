@@ -18,7 +18,7 @@ return {
         {id = 's2', at = {n = 2, fp = 'trade him 2 beeswax to complete'}, count = {item = 913, need = 2},
          done = {
             {t = 'quest', completed = true, why = 'quest log: completed'},
-            {t = 'item', id = 13211, gained = true, conf = 'inferred', why = "Friar's Rope gained (reward)"},
+            {t = 'item', id = 13211, gained = true, after = 's1', conf = 'inferred', why = "Friar's Rope gained (reward)"},
          },
          reach = {{t = 'event', zone = 231, event = 563, why = 'Pagisalis 563: a trade made (a full bag plays it too, no completion)'}}},
     },

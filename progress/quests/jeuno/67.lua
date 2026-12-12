@@ -47,7 +47,7 @@ return {
          done = {
             {t = 'quest', completed = true, why = 'quest log: completed'},
             {t = 'chat', re = 'Obtained: Black Belt', why = 'ITEM_OBTAINED from the door, on success only'},
-            {t = 'item', id = 13186, gained = true, conf = 'inferred', why = 'Black Belt gained (reward) (items can come from elsewhere)'},
+            {t = 'item', id = 13186, gained = true, after = 's6', conf = 'inferred', why = 'Black Belt gained (reward) (items can come from elsewhere)'},
          },
          reach = {{t = 'event', zone = 245, event = 159, why = 'the Door: "Neptune\'s Spire" 159 (also plays with no free slot, giving nothing)'}}},
     },

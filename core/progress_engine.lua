@@ -21,6 +21,8 @@
     A step: {id, done={matchers}, reach={matchers}, kind=nil|'optional'|'branch'|'note'|'post', with='sN', group='main',
     implies={'sN'}, count={item, need}}. A mapping: {steps, groups={[g]={start=.., silent_until='sN'}},
     known={matchers}, repeatable={restart={'sN'}, skip={'sN'}}, completes='sN'}.
+    A quest-log snapshot ({t='quest', snap=true}) saying not completed undoes the `completes` step of a quest that is not
+    repeatable, whatever proved it: the log is the server's word.
 ]]
 
 local E = {}
@@ -101,6 +103,7 @@ function E.evaluate(map, obs)
     -- one observation against every step's matchers. retry = the second look at a login snapshot, which only tries the
     -- matchers that name an `after` step and skips steps that are already proven
     local snaps = {}
+    local logq                   -- the quest log as last read (the login snapshot of this quest's bits), nil when not read
     local function moved(o) if o.time and not o.snap and o.time > (latest or 0) then latest = o.time end end
     local function scan(o, retry)
         local changed = false
@@ -147,6 +150,7 @@ function E.evaluate(map, obs)
         end
         scan(o, false)
         if o.snap then snaps[#snaps + 1] = o end
+        if o.t == 'quest' and o.snap then logq = o end
         for g, gd in pairs(map.groups or {}) do
             if any(gd.start, o) then known = true gactive[g] = true end
         end
@@ -158,6 +162,17 @@ function E.evaluate(map, obs)
     while again do
         again = false
         for _, o in ipairs(snaps) do if scan(o, true) then again = true end end
+    end
+
+    -- the quest log says the quest is not completed: the completing step is the one the server sets that bit at, so it is
+    -- not done, whatever else matched it (a reward item can be bought, issue 14: a Teleport-Holla scroll from the auction
+    -- house finished Healing the Land). A repeatable quest's bit stays set across runs, so its runs decide instead.
+    if logq and not logq.completed and map.completes and not map.repeatable then
+        local c = st[map.completes]
+        if c.obs or c.inf then
+            c.obs, c.inf, c.live = nil, nil, nil
+            by[map.completes] = {}
+        end
     end
 
     -- states, group by group in page order

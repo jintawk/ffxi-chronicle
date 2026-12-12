@@ -29,7 +29,7 @@ return {
         {id = 's4', at = {n = 4, fp = 'speak with eperdur again for your'},
          done = {
             {t = 'quest', completed = true, why = 'quest log: completed'},
-            {t = 'item', id = 4730, gained = true, conf = 'inferred', why = 'Scroll of Teleport-Holla gained (reward)'},
+            {t = 'item', id = 4730, gained = true, after = 's3', conf = 'inferred', why = 'Scroll of Teleport-Holla gained (reward)'},
          },
          reach = {
             {t = 'event', zone = 231, event = 683, why = 'Eperdur 683: plays even if the reward does not fit (giveItem fails after it)'},

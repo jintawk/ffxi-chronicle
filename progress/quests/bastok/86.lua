@@ -31,7 +31,7 @@ return {
         {id = 's6', at = {n = 6, fp = 'speak to umberto in bastok markets'},
          done = {
             {t = 'quest', completed = true, why = 'quest log: completed'},
-            {t = 'item', id = 5674, gained = true, conf = 'inferred', why = "Aileen's Delight gained (reward) (items can come from elsewhere)"},
+            {t = 'item', id = 5674, gained = true, after = 's5', conf = 'inferred', why = "Aileen's Delight gained (reward) (items can come from elsewhere)"},
          },
          reach = {
             {t = 'event', zone = 237, event = 947, why = 'Ferghus 947: sends you to Umberto, only after the mitt trade'},

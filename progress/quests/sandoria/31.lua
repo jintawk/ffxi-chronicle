@@ -13,7 +13,6 @@ return {
         {id = 's2', at = {n = 2, fp = 'speak with hanaa punaa to begin'},
          done = {
             {t = 'quest', completed = true, why = 'quest log: completed'},
-            {t = 'item', id = 13119, gained = true, conf = 'inferred', why = 'Tiger Stole gained (reward)'},
          },
          reach = {{t = 'quest', current = true, why = 'quest log: accepted'},
                   {t = 'chat', re = "That's great! I'll get right to work as soon as you bring the thrrree", why = 'Hanaa Punaa 576/579 (say #8071, option 0 branch)'},

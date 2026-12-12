@@ -63,7 +63,7 @@ return {
          done = {
             {t = 'quest', completed = true, run1 = true, why = 'quest log: completed (first run only)'},
             {t = 'ki', id = 218, gained = false, conf = 'inferred', why = "knight's boots handed over"},
-            {t = 'item', id = 14095, gained = true, conf = 'inferred', why = 'Gallant Leggings gained (items can come from elsewhere)'},
+            {t = 'item', id = 14095, gained = true, after = 's11', conf = 'inferred', why = 'Gallant Leggings gained (items can come from elsewhere)'},
          },
          reach = {{t = 'event', zone = 233, event = 88, why = "Trion's door 88 (also plays with a full bag, so it proves nothing)"}}},
     },

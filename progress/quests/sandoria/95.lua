@@ -69,7 +69,7 @@ return {
          done = {
             {t = 'quest', completed = true, run1 = true, why = 'quest log: completed (first run only)'},
             {t = 'ki', id = 299, gained = false, conf = 'inferred', why = "Ranchuriome's legacy handed over"},
-            {t = 'item', id = 14227, gained = true, conf = 'inferred', why = 'Drachen Brais gained (reward; items can come from elsewhere)'},
+            {t = 'item', id = 14227, gained = true, after = 's11', conf = 'inferred', why = 'Drachen Brais gained (reward; items can come from elsewhere)'},
          },
          reach = {{t = 'event', zone = 232, event = 15, why = 'Ceraulian 15 (also plays with a full bag, so it proves nothing)'}}},
     },

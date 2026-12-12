@@ -29,7 +29,7 @@ return {
          done = {
             {t = 'quest', completed = true, why = 'quest log: completed'},
             {t = 'ki', id = 165, gained = false, conf = 'inferred', why = "full Curilla's bottle handed over"},
-            {t = 'item', id = 16409, gained = true, conf = 'inferred', why = 'Lynx Baghnakhs gained (reward)'},
+            {t = 'item', id = 16409, gained = true, after = 's3', conf = 'inferred', why = 'Lynx Baghnakhs gained (reward)'},
          },
          reach = {{t = 'event', zone = 233, event = 54, why = 'Curilla 54: the hand-in (a full bag plays it too, no completion)'}}},
     },

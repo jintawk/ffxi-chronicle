@@ -30,7 +30,7 @@ return {
          done = {
             {t = 'quest', completed = true, why = 'quest log: completed'},
             {t = 'ki', id = 179, gained = false, after = 's5', why = "Fei'Yin magic tome handed over (deleted only once the reward is given)"},
-            {t = 'item', id = 4747, gained = true, conf = 'inferred', why = 'Scroll of Teleport-Vahzl gained (reward)'},
+            {t = 'item', id = 4747, gained = true, after = 's5', conf = 'inferred', why = 'Scroll of Teleport-Vahzl gained (reward)'},
          },
          reach = {{t = 'event', zone = 231, event = 687, why = 'Eperdur 687: plays even if the reward does not fit'}}},
     },

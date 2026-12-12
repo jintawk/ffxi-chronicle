@@ -45,7 +45,7 @@ return {
          done = {
             {t = 'zonein', zone = 231, event = 49, why = 'Northern San d\'Oria zone-in event 49: completes'},
             {t = 'quest', completed = true, why = 'quest log: completed'},
-            {t = 'item', id = 12513, gained = true, conf = 'inferred', why = "Warlock's Chapeau gained (reward)"},
+            {t = 'item', id = 12513, gained = true, after = 's8', conf = 'inferred', why = "Warlock's Chapeau gained (reward)"},
          }},
     },
 }

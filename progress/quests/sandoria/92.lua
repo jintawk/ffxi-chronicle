@@ -80,7 +80,7 @@ return {
         {id = 's15', at = {n = 15, fp = 'head back to chateau d oraguille'},
          done = {
             {t = 'quest', completed = true, why = 'quest log: completed'},
-            {t = 'item', id = 12644, gained = true, conf = 'inferred', why = 'Gallant Surcoat gained (items can come from elsewhere)'},
+            {t = 'item', id = 12644, gained = true, after = 's14', conf = 'inferred', why = 'Gallant Surcoat gained (items can come from elsewhere)'},
          },
          reach = {{t = 'event', zone = 233, event = 89, why = "Trion's door 89 (also plays with a full bag, so it proves nothing)"}}},
         {id = 's16', kind = 'optional', at = {n = 16, fp = 'you may additionally talk to ailbeche'}, done = {}},

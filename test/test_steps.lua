@@ -16,11 +16,14 @@
                 drawing counts it, and the bullet's folded text starts with at.fp; then the real ui/doc.lua D.draw
                 is run with every step mapped and must draw a checkbox for every step that is not a note
       strength  every step that is not note/optional/branch has a strong done matcher: event, chat, quest, mission,
-                word, zonein or ki (an item alone can come from elsewhere, and a reward key item may already be owned)
+                word, zonein or ki (an item alone can come from elsewhere, and a reward key item may already be owned); an
+                item gained on the `completes` step names `after` (a reward can be bought or traded, issue 14)
       sim       the engine plus core/progress.lua's own fold: one observation per required step, built from its first
                 strong matcher, fed in step order; after each, every required step so far is done and the next required
                 step of its group is next. Then a fresh run with only a completed quest-log snapshot shows every step
                 up to the `completes` step done (post bullets after it stay open by design)
+                A reward item gained alone never completes the entry, and on a quest that is not repeatable every
+                step seen plus a quest-log snapshot saying not completed does not complete it either (the log wins)
       loader    core/progress.lua's own loader (P.init, P.for_page) loads the entry
 
     --selftest injects one fault per check into an in-memory copy of the first mapping (and of the index) and requires
@@ -390,6 +393,16 @@ local function check_strength(m, errs)
             err(errs, 'strength', 'step ' .. tostring(s.id) .. ': no strong done matcher (event, chat, quest, mission, word, zonein, ki); has '
                 .. (#ts > 0 and table.concat(ts, ', ') or 'none'))
         end
+        -- a reward item can be bought or traded (issue 14: a Teleport-Holla scroll from the auction house finished Healing the
+        -- Land), so on the completing step it counts only once an earlier step is done
+        if s.id == m.completes then
+            for _, x in ipairs(s.done or {}) do
+                if type(x) == 'table' and x.t == 'item' and x.gained and not x.after then
+                    err(errs, 'strength', 'step ' .. tostring(s.id) .. ' completes the entry on item ' .. tostring(x.id)
+                        .. ' gained with no after (a reward can be bought or traded)')
+                end
+            end
+        end
     end
 end
 
@@ -573,8 +586,28 @@ local function check_sim(key, m, errs)
             end
         end
     end
-    -- completed before install: only the log's snapshot
     local cat = key:match('^(%a+)|')
+    -- a reward item gained on its own (bought, traded) never completes the entry (issue 14)
+    for _, s in ipairs(ml.steps) do
+        if s.id == ml.completes then
+            for _, x in ipairs(s.done or {}) do
+                if x.t == 'item' and x.gained then
+                    local r = E.evaluate(ml, {{t = 'item', id = x.id, delta = 1, time = 1}})
+                    if r.complete then err(errs, 'sim', ('item %d gained alone completes the entry'):format(x.id)) end
+                end
+            end
+        end
+    end
+    -- the quest log read says not completed: the log wins over every other proof of the completing step (issue 14)
+    if cat == 'quest' and ml.completes and not ml.repeatable then
+        local all = {}
+        for _, o in ipairs(obs) do all[#all + 1] = o end
+        all[#all + 1] = {t = 'quest', current = true, completed = false, snap = true}
+        if E.evaluate(ml, all).complete then
+            err(errs, 'sim', 'every step seen, but the quest log says not completed: still shows complete')
+        end
+    end
+    -- completed before install: only the log's snapshot
     local snap
     if cat == 'quest' then
         snap = {t = 'quest', current = false, completed = true, snap = true}
@@ -834,6 +867,11 @@ local function selftest()
         {'unknown kind', 'kind', function(m) m.steps[2].kind = 'bogus' end},
         {'a step with only an item matcher', 'strength', function(m)
             m.steps[2].done = {{t = 'item', id = 4096, gained = true}}
+        end},
+        {'a reward item on the completing step with no after', 'strength', function(m)
+            for _, s in ipairs(m.steps) do
+                if s.id == m.completes then table.insert(s.done, {t = 'item', id = 4096, gained = true, conf = 'inferred'}) end
+            end
         end},
         {'a note with no with', 'with', function(m) m.steps[2].kind = 'note' m.steps[2].with = nil end},
         {'a chat pattern that does not compile (trailing %)', 'chat', function(m)

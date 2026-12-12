@@ -65,7 +65,7 @@ return {
          done = {
             {t = 'quest', completed = true, run1 = true, why = 'quest log: completed'},
             {t = 'ki', id = 298, gained = false, conf = 'inferred', why = 'challenge to the Royal Knights used up'},
-            {t = 'item', id = 12519, gained = true, conf = 'inferred', why = 'Drachen Armet gained (reward; items can come from elsewhere)'},
+            {t = 'item', id = 12519, gained = true, after = 's7', conf = 'inferred', why = 'Drachen Armet gained (reward; items can come from elsewhere)'},
          },
          reach = {{t = 'event', zone = 159, event = 67, why = '??? 67 (also plays with a full bag, so it proves nothing)'}}},
         {id = 's12', kind = 'post', at = {n = 12, fp = 'although it is not necessarry you'},

@@ -33,7 +33,7 @@ return {
          done = {
             {t = 'quest', completed = true, run1 = true, why = 'quest log: completed (first run only)'},
             {t = 'ki', id = 297, gained = false, conf = 'inferred', why = 'Altepa polishing stone handed over'},
-            {t = 'item', id = 16887, gained = true, conf = 'inferred', why = 'Peregrine gained (reward; items can come from elsewhere)'},
+            {t = 'item', id = 16887, gained = true, after = 's3', conf = 'inferred', why = 'Peregrine gained (reward; items can come from elsewhere)'},
          },
          reach = {{t = 'event', zone = 231, event = 70, why = 'Miaux 70 (also plays with a full bag, so it proves nothing)'}}},
     },

@@ -10,7 +10,8 @@
 -- too (a value above `max` matches as inferred, behind the mission). At exactly its base id the list reads as it did before the
 -- ranges (captured from the release), and at every other value of its range it reads the same. Three Paths: the card and the path
 -- pages agree at every line value from 530 to 578. Last, every key item twin: the entry current, the key item held, nothing live
--- -> its step is done, and without the key item it is not.
+-- -> its step is done, and without the key item it is not; on a quest's completing step the log saying current wins instead
+-- (issue 14), and the log saying completed shows it done.
 
 local pass, fail = 0, 0
 local function check(cond, what)
@@ -299,6 +300,7 @@ local TWINS = {
     {'quest|jeuno|26', 's2', 19},
 }
 check(#TWINS == 38, 'the twin list holds Dawn and the 37 others, got ' .. #TWINS)
+local completing = 0                -- twins on a quest's completing step
 for _, t in ipairs(TWINS) do
     local key, sid, ki = t[1], t[2], t[3]
     local cat, area, id = key:match('^(%a+)|([%w_]+)|(%d+)$')
@@ -319,13 +321,27 @@ for _, t in ipairs(TWINS) do
         return r.steps[sid] and r.steps[sid].state, P._fold(m, r)[idx]
     end
     local state, sh = evaluate(true)
-    check(idx and state == 'done_observed' and sh == 'done', ('%s %s: key item %d held proves the step, got %s / %s')
-        :format(key, sid, ki, tostring(state), tostring(sh)))
+    if cat == 'quest' and sid == m.completes and not m.repeatable then
+        -- the quest's completing step: the log saying current wins over the key item (issue 14, core/progress_engine.lua), and
+        -- the log saying completed shows it done
+        check(idx and state ~= 'done_observed' and state ~= 'done_inferred', ('%s %s: the log says current, so key item %d held does not complete it, got %s')
+            :format(key, sid, ki, tostring(state)))
+        current = {t = 'quest', current = false, completed = true, snap = true}
+        state, sh = evaluate(true)
+        check(idx and state ~= nil and state:find('^done') and sh == 'done', ('%s %s: the log says completed, got %s / %s')
+            :format(key, sid, tostring(state), tostring(sh)))
+        current = {t = 'quest', current = true, completed = false, snap = true}
+        completing = completing + 1
+    else
+        check(idx and state == 'done_observed' and sh == 'done', ('%s %s: key item %d held proves the step, got %s / %s')
+            :format(key, sid, ki, tostring(state), tostring(sh)))
+    end
     state = evaluate(false)
     check(state ~= 'done_observed' and state ~= 'done_inferred', ('%s %s: without key item %d the step is not done, got %s')
         :format(key, sid, ki, tostring(state)))
 end
 
+check(completing == 20, 'twins on a quest completing step (jeuno 179 has two), got ' .. completing)
 os.remove(tmp .. 'data/progress/Snapper.tsv')
 print(('test_step_snapshot: %d passed, %d failed'):format(pass, fail))
 if fail > 0 then os.exit(1) end

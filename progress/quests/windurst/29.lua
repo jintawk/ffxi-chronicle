@@ -34,7 +34,7 @@ return {
          done = {
             {t = 'quest', completed = true, why = 'quest log: completed'},
             {t = 'chat', re = 'Obtained: .-Stationery set', why = 'ITEM_OBTAINED, only on the first turn-in'},
-            {t = 'item', id = 131, gained = true, conf = 'inferred', why = 'Stationery Set gained (reward) (items can come from elsewhere)'},
+            {t = 'item', id = 131, gained = true, after = 's1', conf = 'inferred', why = 'Stationery Set gained (reward) (items can come from elsewhere)'},
             {t = 'event', zone = 238, event = 478, why = 'Mashuu-Ajuu 478: his talk once completed'},
             {t = 'chat', re = 'With this, I.ll be able to beat Kirarara at last', why = 'Mashuu-Ajuu 478 (say #8464)'},
          }},
