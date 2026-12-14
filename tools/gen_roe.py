@@ -52,8 +52,15 @@ CAT_LO, CAT_HI = 0xF200, 0xF5FF
 TIMED = re.compile(r'\((D|W|M|Daily|Weekly|Monthly)\)\s*$')
 
 
-def timed(name):
-    return bool(TIMED.search(name or ''))
+# Objectives that reset on a timer but carry no tag in their name. The two non-daily Ambuscade
+# primers rotate with the month (BG-wiki, Ambuscade Primer Volume One: "These RoE objectives
+# change from month to month"; the client's own text has named Velkk, plantoids, Mamool Ja and
+# birds in turn), and a completion of either does not stay set from one month to the next.
+TIMED_IDS = {3998, 3999}
+
+
+def timed(name, oid=None):
+    return oid in TIMED_IDS or bool(TIMED.search(name or ''))
 
 
 # The Monthly Objectives rotate through three groups by calendar month (BG-wiki, Records of
@@ -460,7 +467,7 @@ def main():
                 sub_names.append(r['name'])
             h, _ = hint(sub_names)
             # the hint with the timed objectives hidden, where that differs (and leaves any)
-            kept = [x for x in sub_names if not timed(x)]
+            kept = [r['name'] for oid, og, r in objs if not timed(r['name'], oid)]
             ht = hint(kept)[0] if kept and len(kept) < len(sub_names) else None
             subs.append({'name': names.get(s['id'], ''), 'hint': h, 'hint_untimed': ht,
                          'gates': s['gates'], 'objs': objs})
@@ -559,7 +566,7 @@ def main():
                 for oid, og, r in s['objs']:
                     in_menu.add(oid)
         extra = sorted(oid for oid in recs if oid not in in_menu)
-        tl = sorted(oid for oid in recs if timed(recs[oid]['name']))
+        tl = sorted(oid for oid in recs if timed(recs[oid]['name'], oid))
         f.write('-- objectives on a daily, weekly or monthly timer (hidden when Settings says so)\n')
         f.write('timed = {%s},\n' % ','.join('[%d]=true' % o for o in tl))
         if monthly_sub:

@@ -7,9 +7,11 @@
 -- Escutcheons and Unity Concord pages. ui/screens/robj.lua shows it; test/test_roe.lua fails when the client
 -- gates on a hidden record this table does not name (a client update that adds one).
 return {
-    -- Content (Ambuscade): the primer objectives
-    [3996] = 'Complete Stepping into an Ambuscade, then speak with Gorpa-Masorpa in Mhaura (G-9)',
-    [3997] = 'Complete Stepping into an Ambuscade, then speak with Gorpa-Masorpa in Mhaura (G-9)',
+    -- Content (Ambuscade): the two non-daily primers. They rotate with the month (BG-wiki);
+    -- what sets these records is not documented (BG-wiki has no page for either objective). Not Stepping into an
+    -- Ambuscade: that is the gate of the whole list, and the dailies beside them show once it is done.
+    [3996] = 'Not offered to you this month; what brings it back is not documented',
+    [3997] = 'Not offered to you this month; what brings it back is not documented',
 
     -- Other > RoE Quests: Nantoto in Lower Jeuno, once enough unique objectives are complete
     [4000] = '50 unique objectives, then talk to Nantoto in Lower Jeuno (H-8)',
@@ -36,10 +38,10 @@ return {
 
     -- Other > RoE Quests 3: Jamal and Marjory in Ru'Lude Gardens
     [4069] = "Complete Awakening and Dawn, obtain the Bundle of half-inscribed scrolls and Trust: Rainemard, then talk to Jamal in Ru'Lude Gardens (H-5)",
-    [4068] = "Redeem the last Ark Angel cipher, zone, then talk to Jamal in Ru'Lude Gardens (H-5)",
-    [4067] = "Redeem the last Ark Angel cipher, zone, then talk to Jamal in Ru'Lude Gardens (H-5)",
-    [4066] = "Redeem the last Ark Angel cipher, zone, then talk to Jamal in Ru'Lude Gardens (H-5)",
-    [4065] = "Redeem the last Ark Angel cipher, zone, then talk to Jamal in Ru'Lude Gardens (H-5)",
+    [4068] = "Complete Quell Your Rage and redeem its cipher, talk to Jamal in Ru'Lude Gardens (H-5), zone, then talk to him again",
+    [4067] = "Complete Temper Your Arrogance and redeem its cipher, talk to Jamal in Ru'Lude Gardens (H-5), zone, then talk to him again",
+    [4066] = "Complete Stifle Your Envy and redeem its cipher, talk to Jamal in Ru'Lude Gardens (H-5), zone, then talk to him again",
+    [4065] = "Complete Overcome Your Cowardice and redeem its cipher, talk to Jamal in Ru'Lude Gardens (H-5), zone, then talk to him again",
     [4056] = "Finish Jamal's five Ark Angel records, hold the Job Breaker and 86 trusts, then talk to Marjory in Ru'Lude Gardens (H-5)",
 
     -- Other > RoE Quests 4: Elijah in Upper Jeuno, one set per chapter of The Voracious Resurgence

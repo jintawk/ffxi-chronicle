@@ -506,8 +506,10 @@ for oid, nm in pairs(ix.name) do
         check('timed: ' .. nm .. ' is in the set', ix.timed[oid] == true)
     end
 end
--- 87 in any one month: the catalogue holds all three monthly groups, 6 of which are out of season
-check('timed: 93 in the catalogue, every one tagged by the client', ntimed == 93 and tagged == 93, ntimed .. ' / ' .. tagged)
+-- 87 in any one month: the catalogue holds all three monthly groups, 6 of which are out of season.
+-- Two more carry no tag: the non-daily Ambuscade primers, which rotate with the month (tools/gen_roe.py TIMED_IDS).
+check('timed: 95 in the catalogue, 93 tagged by the client', ntimed == 95 and tagged == 93, ntimed .. ' / ' .. tagged)
+check('timed: the untagged Ambuscade primers are in the set', ix.timed[3998] == true and ix.timed[3999] == true)
 
 roe.reset()
 for qn = 0, 3 do roe.on_packet(0x112, pkt112(qn, {1, 4082})) end
@@ -527,17 +529,21 @@ for _, c in ipairs(hid.cats) do
     end
 end
 check('timed: hidden, none is left in the tree', left == 0, left)
-check('timed: hidden, 1,424 objectives remain', hobjs == 1424 and roe.summary().pool == 1424,
+check('timed: hidden, 1,422 objectives remain', hobjs == 1422 and roe.summary().pool == 1422,
       hobjs .. ' / ' .. roe.summary().pool)
-check('timed: sub-categories of timed records only are gone (Daily, Monthly, RoE Quests 4, A.M.A.N. Trove)',
-      hsubs == 109, hsubs)
+check('timed: sub-categories of timed records only are gone (Daily, Monthly, RoE Quests 4, A.M.A.N. Trove, Content (Ambuscade))',
+      hsubs == 108, hsubs)
 check('timed: all twelve categories remain', #hid.cats == 12, #hid.cats)
-local ambu
+local vag, ambu
 for _, c in ipairs(hid.cats) do
-    for _, s in ipairs(c.subs) do if s.n == 'Content (Ambuscade)' then ambu = s end end
+    for _, s in ipairs(c.subs) do
+        if s.n == 'Content (Vagary)' then vag = s end
+        if s.n == 'Content (Ambuscade)' then ambu = s end
+    end
 end
-check('timed: a mixed sub-category keeps the rest, with its own hint', ambu and #ambu.o == 2
-      and not ambu.h:find('Daily', 1, true), ambu and ambu.h)
+check('timed: a mixed sub-category keeps the rest, with its own hint', vag and #vag.o == 5
+      and vag.h == 'Putraxia, Rancibus, Palloritus, Perfidien +1 more', vag and vag.h)
+check('timed: hidden, Content (Ambuscade) is gone (every record in it is timed)', ambu == nil)
 check('timed: hidden, a daily is not in progress', #roe.in_progress() == 1 and roe.in_progress()[1].id == 12,
       #roe.in_progress())
 check('timed: hidden, a timed record has no place in the tree', roe.locate(4082) == nil)
@@ -964,7 +970,7 @@ end
 -- screen that loses its sub-category
 do
     check('timed: off by default in the addon', app.settings.show_timed == false and app.roe.show_timed() == false)
-    check('timed: so the addon\'s catalogue is 1,424 objectives', app.roe.summary().pool == 1424, app.roe.summary().pool)
+    check('timed: so the addon\'s catalogue is 1,422 objectives', app.roe.summary().pool == 1422, app.roe.summary().pool)
     env.cmd('timed', 'on')
     check('timed: //cr timed on shows them', app.settings.show_timed == true and app.roe.show_timed() == true
           and app.roe.summary().pool == 1511, app.roe.summary().pool)
