@@ -20,7 +20,6 @@ local function sections(app)
     local on = function(v) return v and 'On' or 'Off' end
     return {
         {title = 'General', rows = {
-            {key = 'visible_on_load', label = 'Open when you log in', value = on(s.visible_on_load)},
             {key = 'show_uncompletable', label = 'Quests you can no longer do', value = s.show_uncompletable and 'Shown' or 'Hidden'},
             {key = 'show_timed', label = 'Daily, weekly, monthly records', value = s.show_timed == true and 'Shown' or 'Hidden'},
             {key = 'auto_hide', label = 'Back on a section\'s home', value = s.auto_hide == true and 'Closes window' or 'Releases input'},

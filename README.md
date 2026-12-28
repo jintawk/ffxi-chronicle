@@ -51,7 +51,7 @@ game's interface, in whichever of the eight window styles you have set in the ga
 - Drag to move, drag an edge or the corner to resize, with the text re-wrapping and your place kept
 - A controller works too: press both sticks, and the D-pad moves a cursor over everything you could click
 - Window place and size saved per character and per screen size
-- Settings kept per character
+- Settings kept per character, and the window comes back as you left it: shown or hidden, collapsed or not
 
 ## Installation
 
@@ -94,7 +94,7 @@ It needs MinGW-w64 i686 and nothing else. The drawing library is
 you can always see which of the three you are in, and each one takes you to that section's home.
 Click a card, a row or a link to go in; click the blue line above the title, or right-click
 anywhere in the window, to go back. Hovering a link shows where it goes. The three
-buttons at the top right open Settings, collapse the window, and hide it.
+buttons at the top right open Settings, collapse the window, and hide it. At the next login the window is as you left it.
 
 ![An area list, sorted by status](media/area-list.png)
 
@@ -251,7 +251,6 @@ Ctrl+K no longer takes the keys, and the Settings screen has the same switch.
 | `//cr records` | Open the Records of Eminence tab |
 | `//cr open quest \| mission <area> <id>` | Open one quest or mission by the game's own number |
 | `//cr open record <id>` | Open one Records of Eminence objective by its number |
-| `//cr autoshow` | Show on load, on or off |
 | `//cr autohide [on \| off]` | Back on a section's home closes the window: Cancel, Backspace or Escape there hides it |
 | `//cr size [+ \| - \| 0.5-3 \| reset]` | Window size |
 | `//cr scale one \| ui \| sim <w> <h> \| auto \| off` | Draw scale: 1:1, the game's UI size, or a simulated screen |
@@ -428,7 +427,7 @@ answering, the game gets its controller back by itself within a quarter of a sec
 
 Each character's settings are in `data/settings_<character>.lua`. A character without that file yet takes its
 settings once from the old `data/settings.xml`, which earlier versions used; that file is never changed. These
-carry over from version 1 as they are: show on load, collapsed on load,
+carry over from version 1 as they are: whether the window opens shown and collapsed,
 sort order, filter, the active tab, and whether uncompletable quests are shown. Version 1's `scale`
 becomes `size`. Window position moves to `data/places_<character>.lua`, which records a place per
 screen size, so the first run puts the window at its default and remembers where you move it.

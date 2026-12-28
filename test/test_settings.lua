@@ -242,8 +242,8 @@ local function session(legacy)
         env = load(d, {player = name})
         held, now = env.app.settings, name:lower()
         verify('reload on ' .. now)
-        env.cmd('autoshow')
-        env.cmd('autoshow')
+        env.cmd('hide')
+        env.cmd('show')
         verify('a save on ' .. now)
     end
 end
@@ -294,7 +294,7 @@ do
     env = load(d, {unnamed = true})
     env.frame()
     check('between zones: not shown yet, defaults', env.win() == nil and env.app.settings.size == 1)
-    env.cmd('autoshow')
+    env.cmd('hide')
     check('between zones: nothing saved', slurp(d .. 'data/settings_berrant.lua') == 'return {size = 2}')
     env.player = 'Berrant'
     env.frame(1.1)

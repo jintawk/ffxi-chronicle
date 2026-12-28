@@ -391,12 +391,11 @@ do
     env.cmd('autohide', 'banana')
     check('HIDE-11: anything else is refused, and changes nothing', app.settings.auto_hide == false and #env.chat == n + 1
         and env.chat[#env.chat]:find('autohide [on | off]', 1, true) ~= nil, env.chat[#env.chat])
-    check('HIDE-11: autoshow is still its own command', (function()
-        local v = app.settings.visible_on_load
+    check('HIDE-11: autoshow is still its own command, and changes nothing', (function()
+        local v, s = app.settings.visible_on_load, env.saves
         env.cmd('autoshow')
-        local ok = app.settings.visible_on_load ~= v and app.settings.auto_hide == false
-        env.cmd('autoshow')
-        return ok
+        return app.settings.visible_on_load == v and app.settings.auto_hide == false and env.saves == s
+            and env.chat[#env.chat]:find('opens as you left it', 1, true) ~= nil
     end)())
     app:go('settings', {}, 0)
     env.frame()

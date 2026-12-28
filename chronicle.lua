@@ -82,8 +82,9 @@ local function say(s, col) windower.add_to_chat(col or 207, ident.title .. ': ' 
 -- Settings (core/settings.lua, one file per character)
 ---------------------------------------------------------------------------
 local defaults = {
-    visible_on_load = true,
-    collapsed_on_load = false,
+    -- the window as the player last left it, brought back at login and at a load in game (named for the settings they once were)
+    visible_on_load = true,     -- shown or hidden
+    collapsed_on_load = false,  -- collapsed to its title or not
     size = 1.0,             -- view factor multiplier (v1's `scale`)
     scale_mode = 'one',     -- one | ui | sim
     rt_auto = true,         -- scale by render target / screen width (Windower supersampling)
@@ -129,6 +130,14 @@ end
 local function save()
     local info = windower.ffxi.get_info()
     if char and info and info.logged_in then store.save(HERE, char, settings, defaults) end
+end
+-- values the player's action set, by key: saved only when one of them is new
+local function remember(values)
+    local changed = false
+    for k, v in pairs(values) do
+        if settings[k] ~= v then settings[k], changed = v, true end
+    end
+    if changed then save() end
 end
 
 ---------------------------------------------------------------------------
@@ -276,7 +285,8 @@ local function start(again)
     end
     ops.set_metrics(nui.N.metrics())
     if settings.wintype and settings.wintype > 0 then nui.pin_type(settings.wintype) else nui.pin_type(nil) end
-    win = Window.new(nui.N, {app = app, on_place = save_place})
+    win = Window.new(nui.N, {app = app, on_place = save_place,
+                             on_collapse = function(collapsed) remember({collapsed_on_load = collapsed}) end})
     app.win = win
     place_window()
     pages.attach(app, win, nui.N, HERE)
@@ -285,6 +295,8 @@ local function start(again)
     return true
 end
 
+-- show() and hide() are Chronicle's own (login, load, logout) and leave what is remembered alone. What the player does goes through
+-- player_show() and player_hide(), which remember it, also while the hook is still awaited.
 local function show()
     retry.show = true
     if not start() then return end
@@ -297,10 +309,18 @@ local function hide()
     if kbd_give then kbd_give() end
     if win then win:hide() end
 end
-local function toggle()
-    if win and win.visible then hide() else show() end
+local function player_show()
+    remember({visible_on_load = true})
+    show()
 end
-app.on_hide = hide
+local function player_hide()
+    remember({visible_on_load = false})
+    hide()
+end
+local function toggle()
+    if win and win.visible then player_hide() else player_show() end
+end
+app.on_hide = player_hide
 
 ---------------------------------------------------------------------------
 -- The controller: nui's pad hook (the pad the game reads; while Chronicle holds it, new presses, the sticks and the
@@ -370,7 +390,7 @@ end
 
 local function pad_take(buttons)
     if padc.held or not padc.joined then return end
-    if not (win and win.visible) then show() end
+    if not (win and win.visible) then player_show() end
     if not (win and win.visible) then return end
     nui.N.pad_capture(true)
     padc.held = true
@@ -397,8 +417,8 @@ end
 
 -- An action of the cursor, from either input. give: what gives that input back (Cancel at the root, the toggle); hint: its
 -- line of keys, which the hint line shows while it is the input that acts. With settings.auto_hide, Cancel at the root hides
--- the window instead: hide() gives back the pad and the keys alike, and the press rules hold as for give (the hook keeps the
--- pad's Cancel hidden until its release, and the keyboard block waits for the key's release)
+-- the window instead: player_hide() gives back the pad and the keys alike, and the press rules hold as for give (the hook keeps
+-- the pad's Cancel hidden until its release, and the keyboard block waits for the key's release)
 local TAB_STEP = {tab_prev = -1, tab_next = 1}
 local MOVES = {up = true, down = true, left = true, right = true}
 local function nav_act(a, give, hint)
@@ -409,7 +429,7 @@ local function nav_act(a, give, hint)
     elseif a == 'confirm' then win:pad_activate()
     elseif a == 'cancel' then
         if win:pad_back() == 'root' then                     -- nothing to go back to: the input goes back to the game
-            if settings.auto_hide == true then hide() else give() end
+            if settings.auto_hide == true then player_hide() else give() end
         end
     elseif TAB_STEP[a] then
         local common = require('ui/screens/common')
@@ -630,7 +650,7 @@ end
 
 local function kbd_take()
     if kbd.held then return end
-    if not (win and win.visible) then show() end
+    if not (win and win.visible) then player_show() end
     if not (win and win.visible) then return end
     kbd.held = true
     kbd_key()
@@ -860,7 +880,7 @@ app.prefs = {
     end,
     -- mouse: where the click was (ui/window.lua), nil from the keyboard, the controller or a command
     change = function(key, step, mouse)
-        if key == 'visible_on_load' or key == 'show_uncompletable' or key == 'auto_hide' then
+        if key == 'show_uncompletable' or key == 'auto_hide' then
             settings[key] = not settings[key]
             if key == 'show_uncompletable' then data.set_show_uncompletable(settings[key]) end
         elseif key == 'show_timed' then
@@ -966,10 +986,8 @@ local function use_character(name)
         place_window()
         win.collapsed = settings.collapsed_on_load == true
         app:home()
-        if settings.visible_on_load then show() else hide() end
-    elseif settings.visible_on_load then
-        show()
     end
+    if settings.visible_on_load then show() else hide() end
 end
 
 windower.register_event('prerender', function()
@@ -1176,8 +1194,7 @@ local function open_page(args)
         return
     end
     if not start() then return end
-    settings.active_tab = cat
-    save()
+    remember({active_tab = cat, visible_on_load = true, collapsed_on_load = false})
     -- shown and expanded first: a page's saved reading place is only restored on a window that is laid out
     if win.collapsed then win:toggle_collapse() end
     if not win.visible then win:show() end
@@ -1193,7 +1210,6 @@ local HELP = {
     '  //%s home         back to Home',
     '  //%s records      the Records of Eminence tab',
     '  //%s open quest | mission <area> <id>, open record <id>   one page, by the game\'s number',
-    '  //%s autoshow     toggle showing on load',
     '  //%s autohide [on | off]   Back at a section\'s home hides the window',
     '  //%s size [+|-|n|reset]   the window size (0.5 - 3.0)',
     '  //%s scale one | ui | sim <w> <h> | auto | off',
@@ -1213,24 +1229,22 @@ windower.register_event('addon command', function(...)
     local cmd = args[1] and args[1]:lower() or 'toggle'
     local a, b, c = args[2] and args[2]:lower(), args[3], args[4]
     if cmd == 'toggle' or cmd == '' then toggle()
-    elseif cmd == 'show' then show()
-    elseif cmd == 'hide' then hide()
+    elseif cmd == 'show' then player_show()
+    elseif cmd == 'hide' then player_hide()
     elseif cmd == 'compact' then if win then win:toggle_collapse() end
     elseif cmd == 'reset' then if start() then app.prefs.change('reset') win:invalidate('all') win:flush() end
     elseif cmd == 'refresh' then refresh()
     elseif cmd == 'home' then app:home()
     elseif cmd == 'records' or cmd == 'roe' or cmd == 'r' then
-        settings.active_tab = 'records'
-        save()
+        remember({active_tab = 'records'})
         if start() then
             app:home()
+            remember({visible_on_load = true})
             win:show()
         end
     elseif cmd == 'open' then open_page(args)
-    elseif cmd == 'autoshow' then
-        settings.visible_on_load = not settings.visible_on_load
-        save()
-        say('show on load ' .. (settings.visible_on_load and 'on' or 'off'))
+    elseif cmd == 'autoshow' then           -- a setting once; still accepted, for the macros that have it
+        say('the window opens as you left it')
     elseif cmd == 'autohide' then
         if a == 'on' or a == 'off' then settings.auto_hide = a == 'on'
         elseif a then say('autohide [on | off]', 167) return

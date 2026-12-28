@@ -211,13 +211,13 @@ do
         env.fire('login', 'Berrant')
         check('LIFE-6: read again at login', env.app.settings.size == 2, env.app.settings.size)
         check('LIFE-6: in the table the app holds', env.app.settings == held)
-        env.cmd('autoshow')
+        env.cmd('show')
         check('LIFE-6: a change is saved', env.saves == 1 and env.store.berrant.visible_on_load == true, env.saves)
     end
     ok, env = pcall(H.load, {settings = {size = 2}, settings_error = bad})
     check('LIFE-6: the addon loads again', ok, env)
     if ok then
-        env.cmd('autoshow')
+        env.cmd('hide')
         check('LIFE-6: a change replaces the file that could not be read', env.saves == 1 and env.store.berrant.size == 1.0
             and env.store.berrant.visible_on_load == false, env.saves)
     end

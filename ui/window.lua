@@ -84,6 +84,7 @@ function W.new(native, opts)
     self.down = {}                          -- mouse buttons whose press the window took: only their releases are acted on (review LIFE-2)
     self.caret, self.next_caret = true, 0
     self.on_place = opts.on_place           -- called after a move / resize ends
+    self.on_collapse = opts.on_collapse     -- called with the new state after toggle_collapse
     self.stats = {sent = {0, 0, 0, 0}, content_ms = 0, layouts = 0, skipped = 0, applied = 0}
     -- per layer: the text and z the DLL holds (send skips sending the same again). Kept by a wrapper around the DLL's layer(), so
     -- a layer anyone else sends or clears through the same table (test/qa_render.lua clears layers between its dumps) is known too
@@ -333,6 +334,7 @@ function W:toggle_collapse()
     self.collapsed = not self.collapsed
     self:invalidate('all')
     self:flush()
+    if self.on_collapse then self.on_collapse(self.collapsed) end
 end
 
 -- reading place: the block at the top of the viewport and how far into it
