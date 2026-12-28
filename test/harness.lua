@@ -1,6 +1,6 @@
 --[[
     test/harness.lua - loads the real chronicle.lua in stock Lua 5.1 with a fake Windower (events,
-    config library, packets, coroutine.schedule) and either a recording fake of _chronicle.dll or the
+    settings store, packets, coroutine.schedule) and either a recording fake of _chronicle.dll or the
     real DLL. Used by test_screens.lua and the screen renderer.
 
         local H = dofile('test/harness.lua')
@@ -161,7 +161,10 @@ function H.load(opts)
     opts = opts or {}
     local here = (opts.dir or '.'):gsub('\\', '/')
     if here:sub(-1) ~= '/' then here = here .. '/' end
-    local env = {events = {}, chat = {}, urls = {}, scheduled = {}, saves = 0, commands = {}, blockinput = false}
+    local env = {events = {}, chat = {}, urls = {}, scheduled = {}, saves = 0, commands = {}, blockinput = false,
+                 -- the player as the game names it: nobody at the title screen, nor from the logout event on (env.fire). opts.unnamed: logged in, but
+                 -- not named yet, as between zones (a test sets env.player later)
+                 logged_in = opts.logged_in ~= false, player = opts.logged_in ~= false and not opts.unnamed and (opts.player or 'Berrant') or nil}
     local now = 0
     env.clock = function() return now end
     env.advance = function(dt) now = now + dt end
@@ -189,9 +192,9 @@ function H.load(opts)
             if v then env.blockinput = v == '1' end
         end,
         ffxi = {
-            get_player = function() return {name = opts.player or 'Berrant'} end,
+            get_player = function() return env.player and {name = env.player} or nil end,
             -- env.chat_open: the game's chat line is open (the keyboard driver takes no press then)
-            get_info = function() return {logged_in = opts.logged_in ~= false, zone = opts.zone or 0, chat_open = env.chat_open == true} end,
+            get_info = function() return {logged_in = env.logged_in, zone = opts.zone or 0, chat_open = env.chat_open == true} end,
             get_items = function(bag) return (opts.items or {})[bag] or {} end,
             get_key_items = function() return opts.key_items or {} end,
         },
@@ -200,22 +203,36 @@ function H.load(opts)
     os.clock = env.clock
     coroutine.schedule = function(fn, t) env.scheduled[#env.scheduled + 1] = fn end
 
-    package.preload['config'] = function()
-        local config = {}
-        -- opts.config_error: load() throws it, as the stock library does on a half-written settings.xml (the first
-        -- opts.config_errors loads, default every one)
+    -- Windower's config library must not come back: requiring it registers events that reload and rewrite one shared file
+    package.preload['config'] = function() error('Chronicle must not load the config library', 0) end
+    -- The settings store (core/settings.lua). By default a stand-in in memory, as most tests write no files: env.store[character]
+    -- is what was saved, and a character with nothing saved starts from opts.settings over the defaults.
+    -- opts.store = 'file': the real one, on the files under data_dir. env.saves counts the saves either way.
+    -- opts.settings_error: load() finds a file it cannot read, that one named (the first opts.settings_errors loads, default every one)
+    env.store = {}
+    package.preload['core/settings'] = function()
+        local real = assert(loadfile(here .. 'core/settings.lua'))()
         local loads = 0
-        function config.load(defaults)
-            loads = loads + 1
-            if opts.config_error and loads <= (opts.config_errors or 1e9) then error(opts.config_error) end
+        local function over(defaults, t)
             local s = {}
             for k, v in pairs(defaults) do s[k] = v end
-            for k, v in pairs(opts.settings or {}) do s[k] = v end
-            function s.save() env.saves = env.saves + 1 end
+            for k, v in pairs(t or {}) do s[k] = v end
             return s
         end
-        function config.reload() env.reloads = (env.reloads or 0) + 1 end
-        return config
+        local S = {file_of = real.file_of}
+        function S.load(dir, char, defaults)
+            loads = loads + 1
+            if opts.store == 'file' then return real.load(dir, char, defaults) end
+            if opts.settings_error and loads <= (opts.settings_errors or 1e9) then return over(defaults), opts.settings_error end
+            return over(defaults, env.store[char] or opts.settings)
+        end
+        function S.save(dir, char, values, defaults)
+            env.saves = env.saves + 1
+            if opts.store == 'file' then return real.save(dir, char, values, defaults) end
+            env.store[char] = over(values)
+            return true
+        end
+        return S
     end
     package.preload['packets'] = function()
         return {parse = function(dir, p) return p end}
@@ -244,6 +261,8 @@ function H.load(opts)
 
     function env.fire(name, ...)
         local r
+        if name == 'login' then env.logged_in, env.player = true, (...)
+        elseif name == 'logout' then env.logged_in, env.player = false, nil end
         for _, fn in ipairs(env.events[name] or {}) do
             local x = fn(...)
             if x ~= nil then r = x end

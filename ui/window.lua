@@ -574,7 +574,9 @@ function W:mouse(t, x, y, delta, blocked)
             return true
         end
         if h and was and key_of(h) == key_of(was) and self.S.click then
-            self.S.click(h, self:ctx(), self.app)
+            local ctx = self:ctx()
+            ctx.mouse = {x = x, y = y}          -- a mouse click only: Size and Scale keep this point still (chronicle.lua, rescale)
+            self.S.click(h, ctx, self.app)
         end
         self:flush()
         return true

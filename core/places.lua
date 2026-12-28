@@ -1,7 +1,7 @@
 --[[
     Chronicle: the window's place and size, per character and per logical screen size (the game's
-    UI size under `scale ui`), in data/places_<character>.lua. Written by hand rather than through the
-    config library: a key like "2560x1440" is not a valid XML tag.
+    UI size under `scale ui`), in data/places_<character>.lua. A plain Lua table, like the settings
+    (core/settings.lua).
 
     One file per character, saved through a temp file and a rename (review LIFE-6): six clients logging
     out together each rewrote one shared file in place, and one reading it mid-write wrote back only its

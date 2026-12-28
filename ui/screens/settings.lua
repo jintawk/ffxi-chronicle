@@ -104,7 +104,7 @@ end
 function S.click(hit, ctx, app)
     if common.click(hit, ctx, app) then return end
     if hit.id == 'set' then
-        app.prefs.change(hit.key, hit.step)
+        app.prefs.change(hit.key, hit.step, ctx.mouse)
         ctx.win:invalidate('all')
     end
 end

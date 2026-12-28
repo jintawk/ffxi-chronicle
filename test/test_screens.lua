@@ -907,7 +907,7 @@ check('scale sim: logical screen', true)
 -- logout / login
 env.fire('logout')
 check('logout hides', N.layers[1] == nil)
-app.settings.visible_on_load = true
+env.store.berrant.visible_on_load = true       -- what the login reads (autoshow above turned it off, and saved that)
 env.fire('login', 'Berrant')
 check('login shows Home again', N.layers[1] ~= nil and app.view.name == 'home')
 

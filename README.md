@@ -51,6 +51,7 @@ game's interface, in whichever of the eight window styles you have set in the ga
 - Drag to move, drag an edge or the corner to resize, with the text re-wrapping and your place kept
 - A controller works too: press both sticks, and the D-pad moves a cursor over everything you could click
 - Window place and size saved per character and per screen size
+- Settings kept per character
 
 ## Installation
 
@@ -425,10 +426,12 @@ answering, the game gets its controller back by itself within a quarter of a sec
 
 ## Upgrading from version 1
 
-Version 2 reads version 1's settings. These carry over as they are: show on load, collapsed on load,
+Each character's settings are in `data/settings_<character>.lua`. A character without that file yet takes its
+settings once from the old `data/settings.xml`, which earlier versions used; that file is never changed. These
+carry over from version 1 as they are: show on load, collapsed on load,
 sort order, filter, the active tab, and whether uncompletable quests are shown. Version 1's `scale`
-becomes `size`. Window position moves to `data/places.lua`, which records a place per character and
-per screen size, so the first run puts the window at its default and remembers where you move it.
+becomes `size`. Window position moves to `data/places_<character>.lua`, which records a place per
+screen size, so the first run puts the window at its default and remembers where you move it.
 
 Version 1 is tagged [`v1.4.2`](https://github.com/jintawk/ffxi-chronicle/releases/tag/v1.4.2) if you
 want to go back to it.

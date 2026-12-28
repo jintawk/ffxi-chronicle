@@ -21,7 +21,7 @@ local KEEP = {'data/places_berrant.lua', 'data/pages_berrant.lua', 'data/places.
 local restore = H.protect(KEEP)
 -- the player's own files, as they are before this run: a test must never change them (see harness.lua H.DATA_DIR)
 local REAL = {'data/places.lua', 'data/pages.lua', 'data/places_berrant.lua', 'data/pages_berrant.lua',
-    'data/progress/Berrant.tsv', 'data/settings.xml'}
+    'data/progress/Berrant.tsv', 'data/settings.xml', 'data/settings_berrant.lua'}
 local function slurp(p) local f = io.open(p, 'rb') if not f then return nil end local s = f:read('*a') f:close() return s end
 local real_before = {}
 for _, p in ipairs(REAL) do real_before[p] = slurp(p) or false end
@@ -197,19 +197,29 @@ do
 end
 
 ---------------------------------------------------------------------------------------------------------------------------
--- LIFE-6: a settings.xml config.load cannot parse: the addon loads on defaults, saves nothing, and tries again at login
+-- LIFE-6: a settings file that cannot be read: the addon loads on defaults and says so, the file is not written over by the load, a
+-- change replaces it, and it is read again at the next login (the files themselves: test/test_settings.lua)
 do
-    local ok, env = pcall(H.load, {settings = {visible_on_load = false, size = 2}, config_error = 'XML error: unexpected end', config_errors = 1})
+    local bad = 'data/settings_berrant.lua'
+    local ok, env = pcall(H.load, {settings = {visible_on_load = false, size = 2}, settings_error = bad, settings_errors = 1})
     check('LIFE-6: the addon loads', ok, env)
     if ok then
-        check('LIFE-6: said so', chat_has(env, 'settings.xml unreadable'))
+        check('LIFE-6: said so', chat_has(env, bad .. ' unreadable'))
         check('LIFE-6: defaults in use', env.app.settings.size == 1.0 and env.app.settings.visible_on_load == true)
-        env.cmd('autoshow')
-        check('LIFE-6: nothing saved', env.saves == 0, env.saves)
+        check('LIFE-6: nothing saved by the load', env.saves == 0, env.saves)
+        local held = env.app.settings
         env.fire('login', 'Berrant')
-        check('LIFE-6: loaded at login', env.app.settings.size == 2, env.app.settings.size)
+        check('LIFE-6: read again at login', env.app.settings.size == 2, env.app.settings.size)
+        check('LIFE-6: in the table the app holds', env.app.settings == held)
         env.cmd('autoshow')
-        check('LIFE-6: saved from then on', env.saves == 1, env.saves)
+        check('LIFE-6: a change is saved', env.saves == 1 and env.store.berrant.visible_on_load == true, env.saves)
+    end
+    ok, env = pcall(H.load, {settings = {size = 2}, settings_error = bad})
+    check('LIFE-6: the addon loads again', ok, env)
+    if ok then
+        env.cmd('autoshow')
+        check('LIFE-6: a change replaces the file that could not be read', env.saves == 1 and env.store.berrant.size == 1.0
+            and env.store.berrant.visible_on_load == false, env.saves)
     end
 end
 
@@ -227,12 +237,12 @@ end
 do
     local env = H.load({settings = {visible_on_load = true, wintype = 0}, fake = {game_type = 6}})
     check('LIFE-9: follows the game first', env.N.wt == 6)
-    env.app.settings.wintype = 3                                -- what config.reload reads for the next character
+    env.store.aldreth = {visible_on_load = true, wintype = 3}   -- the next character's file
     env.fire('logout')
-    env.fire('login', 'Berrant')
+    env.fire('login', 'Aldreth')
     check('LIFE-9: the pin applied at login', env.N.wt == 3, env.N.wt)
     check('LIFE-9: nothing about texture sharing (unchanged)', not chat_has(env, 'texture sharing'))
-    env.app.settings.share_textures = false
+    env.store.berrant = {visible_on_load = true, share_textures = false}
     env.fire('login', 'Berrant')
     check('LIFE-9: a sharing change is said to wait for a reload', chat_has(env, 'texture sharing off'))
 end

@@ -45,7 +45,7 @@ App.SUBTITLES = {
 App.STATUS_TEXT = {completed = 'COMPLETED', active = 'ACTIVE', ['repeat'] = 'REPEATABLE',
                    not_started = 'NOT STARTED', uncompletable = 'UNCOMPLETABLE'}
 
--- data: core/data; settings: the config table; save(): writes it
+-- data: core/data; settings: the settings in use (one table, filled again at login); save(): writes it
 function App.new(data, settings, save)
     local self = setmetatable({}, App)
     self.data, self.settings, self.save = data, settings, save or function() end

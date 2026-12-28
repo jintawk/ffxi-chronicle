@@ -43,7 +43,6 @@ _addon.author = 'Jintawk'
 _addon.version = ident.version
 _addon.commands = ident.commands
 
-local config = require('config')
 local packets = require('packets')
 
 local meta = require('core/meta')
@@ -53,6 +52,7 @@ local wiki = require('core/wiki')
 local nui = require('core/nui')
 local App = require('core/app')
 local places = require('core/places')
+local store = require('core/settings')
 local ops = require('ui/ops')
 local keys = require('ui/keys')
 local pad = require('ui/pad')
@@ -71,15 +71,15 @@ local pages = require('core/pages')
 local progress = require('core/progress')
 local roe = require('core/roe')
 
-local function char_name()
-    local p = windower.ffxi.get_player()
-    return p and p.name and p.name:lower() or 'global'
-end
+-- The character whose settings are in use, in lower case: set at load when logged in and at login (use_settings below), and kept
+-- through the logout event, where the game no longer names the player. nil until a character is known: nothing is saved then.
+local char = nil
+local function char_name() return char end
 
 local function say(s, col) windower.add_to_chat(col or 207, ident.title .. ': ' .. s) end
 
 ---------------------------------------------------------------------------
--- Settings (config library, per character)
+-- Settings (core/settings.lua, one file per character)
 ---------------------------------------------------------------------------
 local defaults = {
     visible_on_load = true,
@@ -105,28 +105,31 @@ local defaults = {
                             -- kept from the game whenever its modifiers match
     auto_hide = false,      -- Cancel at a root view (pad or keyboard) hides the window, and so gives back both inputs
 }
--- A settings.xml the stock config library cannot parse (half written by another client) makes config.load throw, and the addon
--- would not load (review LIFE-6): the defaults are used instead, the file is left alone and nothing is saved until a load works
--- (tried again at the next login).
-local settings, settings_ok
-local function load_settings()
-    local ok, s = pcall(config.load, defaults)
-    if ok and type(s) == 'table' then
-        settings, settings_ok = s, true
-        return true
-    end
-    if not settings then
-        settings = {}
-        for k, v in pairs(defaults) do settings[k] = v end
-    end
-    settings_ok = false
-    return false, s
+-- One table for the whole session (the app holds it), filled again for each character. A file that cannot be read never stops
+-- the addon loading (review LIFE-6): that character gets the defaults, and the file is replaced only when a setting is changed.
+local settings = {}
+local function use_settings(name)
+    char = name and name:lower() or nil
+    local values, why = defaults, nil
+    if char then values, why = store.load(HERE, char, defaults) end
+    for k in pairs(defaults) do settings[k] = values[k] end
+    if why then say(why .. ' unreadable, defaults in use', 167) end
 end
+local function player_name()
+    local p = windower.ffxi.get_player()
+    return p and p.name
+end
+use_settings(player_name())
+-- Loaded while the game is logged in but does not name the player yet (between zones): asked again from prerender, from this time on
+local name_due = nil
 do
-    local ok, err = load_settings()
-    if not ok then say('data/settings.xml unreadable, defaults in use: ' .. tostring(err):match('^[^\r\n]*'), 167) end
+    local info = windower.ffxi.get_info()
+    if not char and info and info.logged_in then name_due = 0 end
 end
-local function save() if settings_ok then settings:save() end end
+local function save()
+    local info = windower.ffxi.get_info()
+    if char and info and info.logged_in then store.save(HERE, char, settings, defaults) end
+end
 
 ---------------------------------------------------------------------------
 -- The native layer, the app, the window
@@ -179,14 +182,14 @@ local function apply_view()
 end
 
 local function save_place()
-    if not win then return end
+    if not win or not char_name() then return end
     local sw, sh = nui.screen()
     places.save(HERE, char_name(), sw, sh, {x = win.x, y = win.y, w = win.w, h = win.h})
 end
 
 local function place_window()
     local sw, sh = nui.screen()
-    local p = places.load(HERE, char_name(), sw, sh)
+    local p = char_name() and places.load(HERE, char_name(), sw, sh)
     win:set_screen_size(sw, sh)
     win:resend()            -- a new screen or scale: every layer sent again, as before the identical-text skip (ui/window.lua)
     if p then
@@ -194,6 +197,21 @@ local function place_window()
         win.x = math.max(0, math.min(p.x, sw - 60))
         win.y = math.max(0, math.min(p.y, sh - 40))
     end
+end
+
+-- A change of Size or Scale: the window grows or shrinks round a point that stays where it is on screen, and its place is saved
+-- for the new logical screen (the one saved there before is not loaded). mouse: the click that made the change, in Lua units of the
+-- old view, so the button stays under the cursor; without one the point is the window's top-left corner.
+local function rescale(mouse)
+    local f0 = nui.view.f
+    apply_view()
+    if not win then return end
+    local k = f0 / nui.view.f               -- old Lua units -> new, for a point of the screen
+    local px, py = mouse and mouse.x or win.x, mouse and mouse.y or win.y
+    win.x, win.y = px * k - (px - win.x), py * k - (py - win.y)
+    win:set_screen_size(nui.screen())
+    win:resend()
+    save_place()
 end
 
 local function show_screen(scroll, cursor)
@@ -840,7 +858,8 @@ app.prefs = {
         if m == 'sim' then return ('Sim %dx%d'):format(settings.sim_w, settings.sim_h) end
         return ({one = 'One', ui = 'Game UI'})[m] or m
     end,
-    change = function(key, step)
+    -- mouse: where the click was (ui/window.lua), nil from the keyboard, the controller or a command
+    change = function(key, step, mouse)
         if key == 'visible_on_load' or key == 'show_uncompletable' or key == 'auto_hide' then
             settings[key] = not settings[key]
             if key == 'show_uncompletable' then data.set_show_uncompletable(settings[key]) end
@@ -849,14 +868,12 @@ app.prefs = {
             apply_timed()
         elseif key == 'size' then
             settings.size = math.max(0.5, math.min(3, math.floor(((settings.size or 1) + 0.1 * (step or 1)) * 10 + 0.5) / 10))
-            apply_view()
-            place_window()
+            rescale(mouse)
         elseif key == 'scale' then
             local i = 1
             for n, m in ipairs(SCALES) do if m == settings.scale_mode then i = n end end
             settings.scale_mode = SCALES[i % #SCALES + 1]
-            apply_view()
-            place_window()
+            rescale(mouse)
         elseif key == 'wintype' then
             settings.wintype = ((settings.wintype or 0) + 1) % 9
             if settings.wintype == 0 then nui.pin_type(nil) else nui.pin_type(settings.wintype) end
@@ -932,12 +949,40 @@ local function restyled()
     pages.restyle()
 end
 
+-- a character's settings, and what follows from them (login; or its name known only some time after a load)
+local function use_character(name)
+    use_settings(name)
+    name_due = not char and 0 or nil
+    data.set_show_uncompletable(settings.show_uncompletable)
+    apply_timed()
+    if win then
+        -- review LIFE-9: the new character's window type pin; texture sharing is chosen at start, so a change waits for a reload
+        local wt = nui.wt.type
+        if settings.wintype and settings.wintype > 0 then nui.pin_type(settings.wintype) else nui.pin_type(nil) end
+        if nui.wt.type ~= wt then win:resend() pages.restyle() end
+        local flags = settings.share_textures == false and 'noshare' or nil
+        if flags ~= retry.flags then say('texture sharing ' .. (flags and 'off' or 'on') .. ' after a reload', 167) end
+        apply_view()
+        place_window()
+        win.collapsed = settings.collapsed_on_load == true
+        app:home()
+        if settings.visible_on_load then show() else hide() end
+    elseif settings.visible_on_load then
+        show()
+    end
+end
+
 windower.register_event('prerender', function()
     -- the keyboard block first: an error further on must never keep the game's keyboard blocked
     if kbd.block or kbd.held or kbd.capture or padc.wait or (win and win.focus) then kbd_block(os.clock()) end
     kbd_hide_sync(os.clock())
     pad_tick(os.clock())
     kbd_tick(os.clock())
+    if name_due and os.clock() >= name_due then
+        name_due = os.clock() + 1
+        local name = player_name()
+        if name then use_character(name) end
+    end
     if not win then
         if retry.at and os.clock() >= retry.at then
             retry.at = nil
@@ -1032,29 +1077,7 @@ windower.register_event('login', function(name)
     roe.reset()
     local info = windower.ffxi.get_info()
     roe.on_zone(info and info.zone)
-    -- the new character's settings (review LIFE-6: a settings.xml that failed to load is tried again)
-    if settings_ok then
-        if not pcall(config.reload, settings) then say('data/settings.xml unreadable, settings kept', 167) end
-    elseif load_settings() then
-        app.settings = settings
-    end
-    data.set_show_uncompletable(settings.show_uncompletable)
-    apply_timed()
-    if win then
-        -- review LIFE-9: the new character's window type pin; texture sharing is chosen at start, so a change waits for a reload
-        local wt = nui.wt.type
-        if settings.wintype and settings.wintype > 0 then nui.pin_type(settings.wintype) else nui.pin_type(nil) end
-        if nui.wt.type ~= wt then win:resend() pages.restyle() end
-        local flags = settings.share_textures == false and 'noshare' or nil
-        if flags ~= retry.flags then say('texture sharing ' .. (flags and 'off' or 'on') .. ' after a reload', 167) end
-        apply_view()
-        place_window()
-        win.collapsed = settings.collapsed_on_load == true
-        app:home()
-        if settings.visible_on_load then show() else hide() end
-    elseif settings.visible_on_load then
-        show()
-    end
+    use_character(name or player_name())
 end)
 
 windower.register_event('logout', function()
@@ -1229,8 +1252,8 @@ windower.register_event('addon command', function(...)
         if not v then say('size + | - | <0.5-3> | reset', 167) return end
         settings.size = math.max(0.5, math.min(3, math.floor(v * 10 + 0.5) / 10))
         save()
-        apply_view()
-        if win then place_window() win:flush() end
+        rescale()
+        if win then win:flush() end
         say(('size %.1f'):format(settings.size))
     elseif cmd == 'scale' then
         if a == 'sim' then
@@ -1244,8 +1267,8 @@ windower.register_event('addon command', function(...)
         end
         if a ~= 'auto' and a ~= 'off' then settings.scale_mode = a end
         save()
-        apply_view()
-        if win then place_window() win:flush() end
+        rescale()
+        if win then win:flush() end
         local sw, sh = nui.screen()
         say(('scale %s: view x%.3f, the window sees a %dx%d screen'):format(a, nui.view.f, sw, sh))
     elseif cmd == 'wintype' then
@@ -1360,6 +1383,6 @@ if rawget(_G, 'CHRONICLE_TEST') then CHRONICLE_TEST.app = app end
 -- shown at load only in game (review LIFE-7: an addon loaded at the title screen waits for the login event)
 do
     local info = windower.ffxi.get_info()
-    if settings.visible_on_load and info and info.logged_in then show() end
+    if char and settings.visible_on_load and info and info.logged_in then show() end
 end
 say(('v%s loaded. //%s to toggle. Zone to load data.'):format(_addon.version, ident.short))
