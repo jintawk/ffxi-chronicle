@@ -179,8 +179,10 @@ else
 end
 st = N.status()
 print('  UiHook: ' .. tostring(st.describe) .. ' | driver rev ' .. tostring(st.owner_rev))
-check('describe names chronicle as the driver', tostring(st.describe):find('chronicle r1 %(drives%)') ~= nil, st.describe)
-check('owner_rev 1', st.owner_rev == 1, st.owner_rev)
+-- the revision this DLL was built with: the vendored header's
+local REV = tonumber(io.open('plugin/nui/UiHook/UiHook.h'):read('*a'):match('#define UIHOOK_REV (%d+)'))
+check('describe names chronicle as the driver', tostring(st.describe):find('chronicle r' .. REV .. ' %(drives%)', 1, false) ~= nil, st.describe)
+check('owner_rev is this build\'s', REV ~= nil and st.owner_rev == REV, st.owner_rev)
 
 -- 6. stop: the hook stays, pure pass-through; nosig fails closed; restart reuses the patch
 check('stop', N.stop() == 'stopped')
