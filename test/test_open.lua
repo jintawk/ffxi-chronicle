@@ -262,6 +262,142 @@ do
     check('OPEN-14: help names it once', n == 1, n)
 end
 
+---------------------------------------------------------------------------------------------------------------------------
+-- the reply word: '<word> chronicle' sent once, whatever becomes of the page
+do
+    local function said(env)
+        local t = {}
+        for i, l in ipairs(env.lines) do t[i] = l.col .. ' ' .. l.s end
+        return table.concat(t, '\n')
+    end
+    -- the open command from a clean count of sent commands
+    local function open(env, ...)
+        env.commands = {}
+        env.open(...)
+        return table.concat(env.commands, '\n')
+    end
+    local function with(args, ...)
+        local t = {unpack(args)}
+        for _, w in ipairs({...}) do t[#t + 1] = w end
+        return unpack(t)
+    end
+    -- the same command on two fresh addons, with and without the word: what they end up with
+    local function outcome(opts, args, ...)
+        local env, app = load(opts and opts() or nil)
+        local sent = open(env, with(args, ...))
+        local s, win, layers = app.settings, env.win(), {}
+        for id, l in pairs(env.N.layers) do layers[#layers + 1] = id .. l.text end
+        table.sort(layers)
+        return sent, table.concat({where(app), #app.stack, tostring(win and win.visible), tostring(win and win.collapsed),
+            tostring(s.visible_on_load), tostring(s.collapsed_on_load), s.active_tab, env.saves, env.N.starts, said(env),
+            table.concat(layers, '\n')}, '|'), env
+    end
+
+    local oid
+    do
+        local _, app = load()
+        oid = tostring(app.roe.index().cats[2].subs[1].o[1])
+    end
+    local FORMS = {{'quest', 'sandoria', '84'}, {'mission', 'rov', '110'}, {'record', oid}}
+    local MISSING = {{'quest', 'sandoria', '99999'}, {'quest', 'atlantis', '84'}, {'mission', 'rov', '99999'}, {'record', '99999'}}
+    local STATES = {
+        {'ready', nil},
+        {'hidden and collapsed', function() return {settings = {collapsed_on_load = true}} end},
+        {'no data yet', function() return {nodata = true} end},
+        {'the hook is not there yet', function() return {fake = {fail = 'no hook yet', retry_ms = 3}} end},
+        {'start fails', function() return {fake = {fail = 'no hook here'}} end},
+        {'logged out', function() return {logged_in = false, nodata = true} end},
+    }
+    for _, st in ipairs(STATES) do
+        for _, list in ipairs({FORMS, MISSING}) do
+            for _, f in ipairs(list) do
+                local name = 'OPEN-15: ' .. st[1] .. ': open ' .. table.concat(f, ' ')
+                local none, before = outcome(st[2], f)
+                local sent, after, env = outcome(st[2], f, 'mm')
+                check(name .. ': nothing sent without a word', none == '', none)
+                check(name .. ' mm: answered once', sent == 'mm chronicle', sent)
+                check(name .. ' mm: the same page, window, settings and lines', before == after)
+                if list == FORMS and st[1] == 'ready' then
+                    check(name .. ' mm: the page is open', visible(env) and env.app.view.name ~= 'home' and #env.lines == 0, where(env.app))
+                elseif list == MISSING or st[2] and env.N.opts.fail then
+                    check(name .. ' mm: no page is open', env.app.view.name == 'home' and #env.lines == 1, where(env.app))
+                end
+            end
+        end
+    end
+
+    -- a hook that comes later does not answer again
+    do
+        local env = load({fake = {fail = 'no hook yet', retry_ms = 3}})
+        check('OPEN-16: answered while the hook is awaited', open(env, 'quest', 'sandoria', '84', 'mm') == 'mm chronicle')
+        env.N.opts.fail = nil
+        env.frame(200)
+        env.frame()
+        check('OPEN-16: hooked later: not answered again', env.win() ~= nil and #env.commands == 1, #env.commands)
+    end
+
+    local env, app = load()
+    for _, w in ipairs({'mm', 'MM', '_', '_a1', 'a1_', ('a'):rep(32), 'chronicles', 'crx'}) do
+        app:home()
+        local sent = open(env, 'quest', 'sandoria', '84', w)
+        check('OPEN-17: ' .. w .. ' is answered as written', sent == w .. ' chronicle', sent)
+        check('OPEN-17: ' .. w .. ': the page opens, silent', on_guide(app, 'quest', 'sandoria', 84, 'The Crimson Trial') and #env.lines == 0)
+    end
+    app:home()
+    env.commands = {}
+    env.fire('addon command', 'OPEN', 'Quest', 'SandOria', '84', 'mm')
+    check('OPEN-17: OPEN Quest is answered', #env.commands == 1 and env.commands[1] == 'mm chronicle')
+
+    -- Chronicle's own commands: the page opens, and nothing is sent
+    local own = {'CR', 'Chronicle', app.short}
+    for _, c in ipairs(_addon.commands) do own[#own + 1] = c end
+    for _, w in ipairs(own) do
+        for _, f in ipairs(FORMS) do
+            app:home()
+            local sent = open(env, with(f, w))
+            check('OPEN-18: ' .. f[1] .. ' ' .. w .. ': not answered', sent == '', sent)
+            check('OPEN-18: ' .. f[1] .. ' ' .. w .. ': the page opens, silent', app.view.name ~= 'home' and #env.lines == 0, where(app))
+        end
+    end
+
+    -- anything else is the usage line, and nothing is sent
+    local function refused(name, ...)
+        app:home()
+        local view = app.view
+        local sent = open(env, ...)
+        check('OPEN-19: ' .. name .. ': nothing sent', sent == '', sent)
+        check('OPEN-19: ' .. name .. ': the usage line, no page', app.view == view and #env.lines == 1 and env.lines[1].col == 167
+            and env.lines[1].s:sub(-#USAGE) == USAGE, said(env))
+    end
+    local WORDS = {'', ' ', 'a b', 'mm ', ' mm', 'a;b', 'mm;', ';', '1abc', '85', ('a'):rep(33), 'a"b', "a'b", 'a|b', 'a&b', 'a&&b',
+                   'a<b', 'a>b', '<t>', 'a-b', 'a.b', 'a/b', '//mm', 'a\\b', 'a%b', 'a$b', 'a\nb', 'mm\n', 'mm\r', 'a\tb', 'a\0b', 'mm\0',
+                   'caf\195\169', '\227\131\159', '\131\126', 'a\233', '\255'}
+    -- every single byte that may not be in a word, inside one and at its end
+    for b = 0, 255 do
+        local c = string.char(b)
+        if not ('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_'):find(c, 1, true) then
+            WORDS[#WORDS + 1] = 'a' .. c .. 'b'
+            WORDS[#WORDS + 1] = 'ab' .. c
+        end
+    end
+    for _, w in ipairs(WORDS) do
+        for _, f in ipairs(FORMS) do refused(('%s with the word %q'):format(f[1], w), with(f, w)) end
+    end
+    for _, f in ipairs(FORMS) do
+        refused(f[1] .. ': a second word', with(f, 'mm', 'mm'))
+        refused(f[1] .. ': an empty second word', with(f, 'mm', ''))
+        refused(f[1] .. ': a bad second word', with(f, 'mm', 'a;b'))
+    end
+    refused('unknown kind', 'npc', 'sandoria', '84', 'mm')
+    refused('no kind', 'mm')
+    refused('quest without an id', 'quest', 'sandoria', 'mm')
+    refused('quest without an area', 'quest', '84', 'mm')
+    refused('mission with a bad id', 'mission', 'rov', '110x', 'mm')
+    refused('record without an id', 'record', 'mm')
+    refused('record with an area', 'record', 'roe', oid, 'mm')
+    refused('an area of two words', 'quest', 'san', 'doria', '84', 'mm')
+end
+
 restore()
 os.execute = execute
 print(('test_open: %d passed, %d failed'):format(pass, fail))

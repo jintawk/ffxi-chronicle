@@ -251,6 +251,7 @@ Ctrl+K no longer takes the keys, and the Settings screen has the same switch.
 | `//cr records` | Open the Records of Eminence tab |
 | `//cr open quest \| mission <area> <id>` | Open one quest or mission by the game's own number |
 | `//cr open record <id>` | Open one Records of Eminence objective by its number |
+| `//cr open ... <id> <word>` | The same, and answer with the command `<word> chronicle` (see below) |
 | `//cr autohide [on \| off]` | Back on a section's home closes the window: Cancel, Backspace or Escape there hides it |
 | `//cr size [+ \| - \| 0.5-3 \| reset]` | Window size |
 | `//cr scale one \| ui \| sim <w> <h> \| auto \| off` | Draw scale: 1:1, the game's UI size, or a simulated screen |
@@ -291,6 +292,17 @@ The number is the one the game uses. The files in `maps/` list the numbers and n
 This shows the window if it is hidden, and expands it if it is collapsed. It does not take the keyboard or the
 controller. If the area or the number is unknown, Chronicle writes one line in the chat log and opens nothing. A daily,
 weekly or monthly record opens only while those records are shown (`//cr timed on`).
+
+To learn whether Chronicle is loaded, add your own addon command as a last word:
+
+```lua
+windower.send_command('cr open quest sandoria 84 mm')  -- Chronicle runs: mm chronicle
+```
+
+The answer means that Chronicle is loaded and got the command, not that the page opened: it also comes when the number
+is unknown or the window cannot open yet. The word is up to 32 letters, digits and underscores, and does not start with
+a digit. With any other word, or anything after it, Chronicle writes its usage line, opens nothing and does not answer.
+Chronicle's own commands (`cr`, `chronicle`) get no answer.
 
 ## What is tracked
 

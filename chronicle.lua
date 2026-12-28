@@ -1169,14 +1169,24 @@ end
 -- everything is checked before the window is touched, so a bad link changes nothing.
 local OPEN_CAT = {quest = 'quest', quests = 'quest', q = 'quest', mission = 'mission', missions = 'mission', m = 'mission',
                   record = 'records', records = 'records', roe = 'records', r = 'records'}
+-- A last word after the id is the sender's own addon command: Chronicle answers with '<word> chronicle', which says it is loaded and
+-- got the command, not that the page opened. The word goes into a console command, so it is checked by byte ranges (%a and %w
+-- follow the locale), and Chronicle never answers itself.
+local REPLY_MAX = 32
+local OWN_NAME = {[ident.short] = true}
+for _, c in ipairs(ident.commands) do OWN_NAME[c] = true end
+local function reply_word(s) return #s <= REPLY_MAX and s:match('^[A-Za-z_][A-Za-z0-9_]*$') or nil end
 local function open_page(args)
     local cat = OPEN_CAT[(args[2] or ''):lower()]
     local n = cat == 'records' and 3 or 4                 -- where the id is: a record has no area
     local id = (args[n] or ''):match('^%d+$')
-    if not cat or not id or args[n + 1] then
+    local word = args[n + 1] and reply_word(args[n + 1])
+    if not cat or not id or args[n + 1] and not word or args[n + 2] then
         say('open quest | mission <area> <id>, open record <id>', 167)
         return
     end
+    -- before anything that can fail: the answer does not depend on the page or the window
+    if word and not OWN_NAME[word:lower()] then windower.send_command(word .. ' ' .. ident.name) end
     id = tonumber(id)
     local area, name = cat ~= 'records' and args[3]:lower() or nil, nil
     if area then
