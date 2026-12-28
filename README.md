@@ -37,8 +37,11 @@ game's interface, in whichever of the eight window styles you have set in the ga
   what is in progress with the next step of each
 - Every Records objective with its goal, its rewards, whether it repeats, and the server's own
   live count for the ones you have set
-- Area lists with search, four sort orders and five filters; an active entry shows its next step
+- Area lists with search, four sort orders and six filters; an active entry shows its next step
   and how far through it you are
+- Show: Available lists what you can start now: quests and missions whose previous ones are done, and
+  your current missions. It does not check fame, level or job. The game never tells an addon your fame,
+  so a quest that needs fame 2 or more says so at the end of its row (`Fame 3`, or `Norg 3` for another town)
 - Guide details per entry: status, description, starting NPC and zone, reward, fame, title, and the
   previous and next entries in the chain
 - Requirements checked against every bag and your key items, with the items' own icons

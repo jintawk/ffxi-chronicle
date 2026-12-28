@@ -183,7 +183,8 @@ function kit.row(b, x, y, w, n, item, hover)
     local right = item.badge and text_w(item.badge) + 16 or 0
     local name = fit(item.name, w - 40 - right)
     b:text(x + 26, y + 1, hover and C.gold or (done and C.dim or C.bold), name)
-    if item.sub then b:text(x + 26, y + 18, C.faint, fit(item.sub, w - 34 - right)) end
+    -- a fame label is on the first line only, so the NPC line under it keeps its whole width
+    if item.sub then b:text(x + 26, y + 18, C.faint, fit(item.sub, w - 34 - (item.fame and 0 or right))) end
     if item.badge then
         local bw = text_w(item.badge)
         b:text(x + w - bw - 8, y + 1, item.badge_col or C[item.status] or C.dim, item.badge)

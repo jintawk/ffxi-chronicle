@@ -9,11 +9,21 @@
         app:go(view, params)   app:back()   app:home()   app:area_list(cat, area)
 ]]
 
+local card = require('core/card')
+
 local App = {}
 App.__index = App
 
 App.SORTS = {'Default', 'Name', 'Status', 'Location'}
-App.FILTERS = {'All', 'Completed', 'Active', 'Uncompleted', 'Uncompletable'}
+-- settings.filter_mode is saved as the number of a filter in this list, so a new one goes at the end and none ever moves; the
+-- Show button walks them in the order below
+App.FILTERS = {'All', 'Completed', 'Active', 'Uncompleted', 'Uncompletable', 'Available'}
+App.FILTER_ORDER = {1, 6, 2, 3, 4, 5}
+
+-- The entries whose previous quests are a choice ("Any one of the following", "A, B, or C" on their pages): the data's `previous`
+-- is a plain list, which would ask for all of them. New Worlds Await follows any job's last limit break; the three Crystal War
+-- quests follow the first quest of any nation. test/test_available.lua holds this list against the pages.
+App.ANY_PREVIOUS = {['quest|jeuno'] = {[133] = true}, ['quest|wotg'] = {[12] = true, [15] = true, [17] = true}}
 
 -- Records has no starting NPC to sort by and a reward worth sorting by, and its fifth state is
 -- "the client would not offer this yet", not "you can never finish it", so it has its own two
@@ -43,6 +53,7 @@ function App.new(data, settings, save)
     self.view = {name = 'home', params = {}}
     self.search = ''                -- shared by every list, as in v1
     self.req_cache = {}
+    self.prev_cache = {}
     return self
 end
 
@@ -237,30 +248,102 @@ function App:adjusted(s)
     return s.completed, total
 end
 
+-- the Show choice in force (a number of App.FILTERS): All for a saved one this list does not offer
+function App:filter()
+    local f = self.settings.filter_mode or 1
+    if not App.FILTERS[f] or (f == 5 and not self:show_uc()) then return 1 end
+    return f
+end
+
+-- the choice after it, as the Show button is clicked
+function App:next_filter()
+    local f, order = self:filter(), App.FILTER_ORDER
+    for i, n in ipairs(order) do
+        if n == f then
+            local nx = order[i % #order + 1]
+            return nx == 5 and not self:show_uc() and 1 or nx
+        end
+    end
+end
+
+-- The entries before one, as its page's Previous names them: {{cat, area, id}, ...}, a name Chronicle has no entry for left out.
+-- Kept per entry: it is static, and looking the names up is most of what the Available filter costs.
+function App:previous_of(cat, area, it)
+    local key = cat .. '|' .. area
+    local c = self.prev_cache[key]
+    if not c then c = {} self.prev_cache[key] = c end
+    local out = c[it.id]
+    if not out then
+        out = {}
+        local e = self:entry_data(cat, area, it.name, it.id)
+        for _, name in ipairs(e and e.previous or {}) do
+            local pc, pa = self:chain_target(cat, area, name)
+            local id = pa and pc ~= 'record' and self.data.find_id(pc, pa, name)
+            if id then out[#out + 1] = {cat = pc, area = pa, id = id} end
+        end
+        c[it.id] = out
+    end
+    return out
+end
+
+-- Can this entry be taken up now, as far as Chronicle can tell: the current mission, or an entry not started with the ones before
+-- it done. Only what is known holds it back: a previous entry with no status (its area has not arrived) counts as done. Fame, level
+-- and job are not looked at: the client is never sent the fame. status_of(cat, area) -> id -> status, empty without data.
+function App:available(cat, area, it, status_of)
+    if cat == 'mission' and it.status == 'active' then return true end
+    if it.status ~= 'not_started' then return false end
+    local prev = self:previous_of(cat, area, it)
+    local any = App.ANY_PREVIOUS[cat .. '|' .. area]
+    any = any and any[it.id]
+    for _, p in ipairs(prev) do
+        local st = status_of(p.cat, p.area)[p.id]
+        local done = st == nil or st == 'completed' or st == 'repeat'
+        if any and done then return true end
+        if not any and not done then return false end
+    end
+    return not any or #prev == 0
+end
+
 -- v1's list pipeline (ui/views.lua render_item_list): NPC lines, hide uncompletable, filter,
--- search, sort. -> items, area status
+-- search, sort. A quest still to do also has `fame`, the label for its row. -> items, area status
 function App:list_items(cat, area)
     local data = self.data
     local s = data.get_area_status(cat, area)
     local items = {}
+    local here = cat == 'quest' and data.get_area_name(area, cat)
     for i, it in ipairs(s.items) do
         local info = data.get_npc_info(area, it.name, cat)
         items[i] = {id = it.id, name = it.name, status = it.status, sub = data.format_npc_info(info),
                     start_zone = info and info.start_zone, start_pos = info and info.start_pos}
+        if here and (it.status == 'not_started' or it.status == 'active') then
+            items[i].fame = card.fame_label(data.get_quest_data(area, it.name), here)
+        end
     end
     local function keep(fn)
         local out = {}
         for _, it in ipairs(items) do if fn(it) then out[#out + 1] = it end end
         items = out
     end
-    local show_uc = self:show_uc()
-    if not show_uc then keep(function(it) return it.status ~= 'uncompletable' end) end
-    local f = self.settings.filter_mode or 1
-    if f > (show_uc and 5 or 4) then f = 1 end
+    if not self:show_uc() then keep(function(it) return it.status ~= 'uncompletable' end) end
+    local f = self:filter()
     if f == 2 then keep(function(it) return it.status == 'completed' or it.status == 'repeat' end)
     elseif f == 3 then keep(function(it) return it.status == 'active' end)
     elseif f == 4 then keep(function(it) return it.status ~= 'completed' and it.status ~= 'repeat' and it.status ~= 'uncompletable' end)
-    elseif f == 5 then keep(function(it) return it.status == 'uncompletable' end) end
+    elseif f == 5 then keep(function(it) return it.status == 'uncompletable' end)
+    elseif f == 6 then
+        local seen = {}             -- each area's statuses are worked out once a list; this one's are at hand
+        local function status_of(c, a)
+            local k = c .. '|' .. a
+            if seen[k] == nil then
+                local st = c == cat and a == area and s or data.get_area_status(c, a)
+                local by_id = {}
+                if st.has_data then for _, it in ipairs(st.items) do by_id[it.id] = it.status end end
+                seen[k] = by_id
+            end
+            return seen[k]
+        end
+        keep(function(it) return self:available(cat, area, it, status_of) end)
+    end
     if self.search ~= '' then
         local needle = self.search:lower()
         keep(function(it) return it.name:lower():find(needle, 1, true) ~= nil end)
@@ -322,8 +405,19 @@ function App:in_progress(cat, summary)
     return out
 end
 
--- the entry for a guide, as v1: wiki metadata, or for a mission without any a stub from the map's
--- chain; plus the live status
+-- an entry's static data, as v1: wiki metadata, or for a mission without any a stub from the map's chain
+function App:entry_data(cat, area, name, id)
+    local data = self.data
+    if cat ~= 'mission' then return data.get_quest_data(area, name) end
+    local entry = data.get_mission_data(area, name, id)
+    if not entry then
+        local chain = data.get_mission_chain(area, name)
+        entry = {previous = chain and chain.previous, next = chain and chain.next}
+    end
+    return entry
+end
+
+-- the entry for a guide: its static data and the live status
 function App:guide_entry(p)
     local data = self.data
     local status = p.status or 'not_started'
@@ -334,14 +428,7 @@ function App:guide_entry(p)
             if (self.STATUS_BY_ID and p.id and it.id == p.id) or ((not (self.STATUS_BY_ID and p.id)) and it.name == p.name) then status = it.status break end
         end
     end
-    local entry
-    if p.cat == 'mission' then entry = data.get_mission_data(p.area, p.name, p.id)
-    else entry = data.get_quest_data(p.area, p.name) end
-    if not entry and p.cat == 'mission' then
-        local chain = data.get_mission_chain(p.area, p.name)
-        entry = {previous = chain and chain.previous, next = chain and chain.next}
-    end
-    return entry, status
+    return self:entry_data(p.cat, p.area, p.name, p.id), status
 end
 
 -- A name met in a page's text ({p:Eddies of Despair|...}) that several entries of the area share: the open entry's own chain says which one

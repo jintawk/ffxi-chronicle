@@ -32,6 +32,26 @@ function card.fields(entry)
     return f
 end
 
+-- The fame an entry asks for, short enough for the end of a list row: "Fame 3", or "Norg 3" when the fame is that of a town other
+-- than the list's own (`here`, the list's name); a coalition rank as its word. nil when there is nothing to say: fame 1, which every
+-- character has, or none known. The wiki's other regions ("Other", "Abyssea - Altepa") are headings, not places with a fame of their own.
+local FAME_TOWNS = {["San d'Oria"] = true, Bastok = true, Windurst = true, Jeuno = true, Kazham = true, Rabao = true,
+                    Selbina = true, Norg = true}
+local NO_LEVEL = {none = true, unknown = true}
+function card.fame_label(entry, here)
+    local lvl = entry and entry.fame_level
+    if not lvl then return nil end
+    lvl = tostring(lvl)
+    local n = tonumber(lvl:match('%d+'))
+    if not n then
+        local word = lvl:match('^%s*(%a[%a ]*%a)%s*$')         -- "N/A" and "?" are no rank
+        return word and not NO_LEVEL[word:lower()] and word or nil
+    end
+    if n <= 1 then return nil end
+    local town = FAME_TOWNS[entry.fame] and entry.fame ~= here and entry.fame
+    return (town or 'Fame') .. ' ' .. n
+end
+
 -- the card's ZONE as two pieces, the zone and its position "(K-6)" (nil when there is none): the screen keeps them together
 function card.zone_parts(entry)
     local zone = text(entry.start_zone)

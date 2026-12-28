@@ -160,6 +160,8 @@ click(x, y) click(x, y)
 check('sort cycles back to Default', app.settings.sort_mode == 1)
 x, y = chrome_hit('filter')
 click(x, y)
+check('Show: Available', app.settings.filter_mode == 6)
+click(x, y)
 local done = app:list_items('mission', 'cop')
 ok = #done > 0
 for _, it in ipairs(done) do if it.status ~= 'completed' and it.status ~= 'repeat' then ok = false end end

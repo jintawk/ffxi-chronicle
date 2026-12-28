@@ -38,11 +38,8 @@ function S.chrome(b, ctx)
     b:gauge(x0, y, x1 - x0, 7, total > 0 and done / total or 0, s.has_data and kit.tier(pct) or C.faint)
     y = y + 18
     -- toolbar: search on the left, Show and Sort on the right
-    local show_uc = app:show_uc()
-    local f = app.settings.filter_mode or 1
-    if f > (show_uc and 5 or 4) then f = 1 end
     local sort = app.settings.sort_mode or 1
-    local show_s = 'Show: ' .. App.FILTERS[f]
+    local show_s = 'Show: ' .. App.FILTERS[app:filter()]
     local sort_s = 'Sort: ' .. App.SORTS[sort]
     local show_w, sort_w = kit.button_w(show_s, 8), kit.button_w(sort_s, 8)
     local sx = x1 - show_w
@@ -80,6 +77,7 @@ function S.content(b, ctx)
         -- an active row with a next step: a third line, "Next:" and the count
         local st = it.status == 'active' and app:step_summary(p.cat, p.area, it.id) or nil
         local h = kit.ROW_H + (st and st.text and S.NEXT_H or 0)
+        if it.fame then it.badge, it.badge_col = it.fame, C.dim end      -- dim whatever the status: it is what the quest asks, not whether you have it
         kit.row(b, 0, y, w, n, it, false)
         if st and st.text then
             if n % 2 == 0 then b:rect(0, y + kit.ROW_H - 2, w, y + h - 2, C.stripe) end
@@ -104,9 +102,7 @@ function S.click(hit, ctx, app)
     if common.click(hit, ctx, app) then return end
     local p = app.view.params
     if hit.id == 'filter' then
-        local n = app:show_uc() and 5 or 4
-        local f = app.settings.filter_mode or 1
-        app.settings.filter_mode = f % n + 1
+        app.settings.filter_mode = app:next_filter()
         app.save()
         ctx.win:scroll_to(0)
         ctx.win:invalidate('all')
