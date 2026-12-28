@@ -1306,6 +1306,14 @@ function data.find_id(cat, area, name)
     return e and e.id or nil
 end
 
+-- The name of the entry the game itself numbers `id`, or nil and which part is unknown: 'area' or 'id'.
+function data.entry_name(cat, area, id)
+    local area_map = maps[cat] and maps[cat][area]
+    if not area_map then return nil, 'area' end
+    if not area_map[id] then return nil, 'id' end
+    return area_map[id]
+end
+
 -- Rule 103: entries of one area that share a name (rov "Eddies of Despair", ids 130 and 232) are told apart in the data's chains by a
 -- number: "Eddies of Despair (2)" is the second, in id order. The name an entry is listed under: a numbered name the area's own map
 -- does not hold goes back to the map's (the status lookup, the breadcrumb and the title use it). data.NUMBERED_NAMES = false is the

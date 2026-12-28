@@ -1124,6 +1124,43 @@ local function status()
     end
 end
 
+-- //cr open: one page by the game's own number, for other addons to link to. It never takes the keyboard or the controller, and
+-- everything is checked before the window is touched, so a bad link changes nothing.
+local OPEN_CAT = {quest = 'quest', quests = 'quest', q = 'quest', mission = 'mission', missions = 'mission', m = 'mission',
+                  record = 'records', records = 'records', roe = 'records', r = 'records'}
+local function open_page(args)
+    local cat = OPEN_CAT[(args[2] or ''):lower()]
+    local n = cat == 'records' and 3 or 4                 -- where the id is: a record has no area
+    local id = (args[n] or ''):match('^%d+$')
+    if not cat or not id or args[n + 1] then
+        say('open quest | mission <area> <id>, open record <id>', 167)
+        return
+    end
+    id = tonumber(id)
+    local area, name = cat ~= 'records' and args[3]:lower() or nil, nil
+    if area then
+        local unknown
+        name, unknown = data.entry_name(cat, area, id)
+        if not name then
+            say(unknown == 'area' and ('no %s area "%s"'):format(cat, area) or ('no %s %s %s'):format(cat, area, args[n]), 167)
+            return
+        end
+    elseif not roe.locate(id) then
+        -- a timed record the setting hides is out of the tree, so it has no screen to open: say which command brings it back
+        local ix = roe.index()
+        local hidden = ix and not roe.show_timed() and ix.timed and ix.timed[id]
+        say(hidden and ('timed records are hidden (//%s timed on)'):format(ident.short) or 'no record ' .. args[n], 167)
+        return
+    end
+    if not start() then return end
+    settings.active_tab = cat
+    save()
+    -- shown and expanded first: a page's saved reading place is only restored on a window that is laid out
+    if win.collapsed then win:toggle_collapse() end
+    if not win.visible then win:show() end
+    if area then app:entry(cat, area, name, id) else app:roe_objective(id) end
+end
+
 local HELP = {
     '  //%s              toggle the window',
     '  //%s show | hide  show or hide',
@@ -1132,6 +1169,7 @@ local HELP = {
     '  //%s refresh      redraw with current data',
     '  //%s home         back to Home',
     '  //%s records      the Records of Eminence tab',
+    '  //%s open quest | mission <area> <id>, open record <id>   one page, by the game\'s number',
     '  //%s autoshow     toggle showing on load',
     '  //%s autohide [on | off]   Back at a section\'s home hides the window',
     '  //%s size [+|-|n|reset]   the window size (0.5 - 3.0)',
@@ -1165,6 +1203,7 @@ windower.register_event('addon command', function(...)
             app:home()
             win:show()
         end
+    elseif cmd == 'open' then open_page(args)
     elseif cmd == 'autoshow' then
         settings.visible_on_load = not settings.visible_on_load
         save()

@@ -245,6 +245,8 @@ Ctrl+K no longer takes the keys, and the Settings screen has the same switch.
 | `//cr refresh` | Redraw with the current data |
 | `//cr home` | Back to the home screen |
 | `//cr records` | Open the Records of Eminence tab |
+| `//cr open quest \| mission <area> <id>` | Open one quest or mission by the game's own number |
+| `//cr open record <id>` | Open one Records of Eminence objective by its number |
 | `//cr autoshow` | Show on load, on or off |
 | `//cr autohide [on \| off]` | Back on a section's home closes the window: Cancel, Backspace or Escape there hides it |
 | `//cr size [+ \| - \| 0.5-3 \| reset]` | Window size |
@@ -264,6 +266,28 @@ Every command is also a setting on the Settings screen.
 A game macro can run any of these commands. Write the line with `/con` in front, without the two slashes, for
 example `/con cr show` or `/con cr nav`. Then a macro key, or the macro palette on the controller, opens Chronicle.
 `//cr show` does not work in a macro.
+
+### Opening a page from another addon
+
+Another addon can open a page in Chronicle with one line:
+
+```lua
+windower.send_command('cr open quest sandoria 84')     -- The Crimson Trial
+windower.send_command('cr open mission rov 110')       -- Resonance
+windower.send_command('cr open record 16')             -- Deal 500+ Damage
+```
+
+The number is the one the game uses. The files in `maps/` list the numbers and names for each area, and
+`roe/index.lua` lists the records. The areas are:
+
+| Kind | Areas |
+|---|---|
+| `quest` | `sandoria`, `bastok`, `windurst`, `jeuno`, `other`, `outlands`, `toau`, `wotg`, `abyssea`, `adoulin`, `coalition` |
+| `mission` | `sandoria`, `bastok`, `windurst`, `zilart`, `cop`, `toau`, `wotg`, `acp`, `mkd`, `asa`, `adoulin`, `rov`, `tvr`, `assault`, `campaign` |
+
+This shows the window if it is hidden, and expands it if it is collapsed. It does not take the keyboard or the
+controller. If the area or the number is unknown, Chronicle writes one line in the chat log and opens nothing. A daily,
+weekly or monthly record opens only while those records are shown (`//cr timed on`).
 
 ## What is tracked
 
