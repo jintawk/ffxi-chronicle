@@ -3088,17 +3088,17 @@ static int stbi__parse_entropy_coded_data(stbi__jpeg *z)
          for (j=0; j < h; ++j) {
             for (i=0; i < w; ++i) {
                short *data = z->img_comp[n].coeff + 64 * (i + j * z->img_comp[n].coeff_w);
-               // if we're out of data, just skip decoding this MCU
-               // progressive coeffs got initialized at setup so this is fine
-               if (!z->nomore) {
-                  if (z->spec_start == 0) {
-                     if (!stbi__jpeg_decode_block_prog_dc(z, data, &z->huff_dc[z->img_comp[n].hd], n))
-                        return 0;
-                  } else {
-                     int ha = z->img_comp[n].ha;
-                     if (!stbi__jpeg_decode_block_prog_ac(z, data, &z->huff_ac[ha], z->fast_ac[ha]))
-                        return 0;
-                  }
+               // nui: changed from upstream 2.34, which skips this block when z->nomore is set. That flag is
+               // set as soon as the reader meets the next marker, while code_buffer still holds the bits of the
+               // scan's last blocks, so good pictures lost their bottom right corner or were refused. Decoded
+               // always, as in 2.30.
+               if (z->spec_start == 0) {
+                  if (!stbi__jpeg_decode_block_prog_dc(z, data, &z->huff_dc[z->img_comp[n].hd], n))
+                     return 0;
+               } else {
+                  int ha = z->img_comp[n].ha;
+                  if (!stbi__jpeg_decode_block_prog_ac(z, data, &z->huff_ac[ha], z->fast_ac[ha]))
+                     return 0;
                }
                // every data block is an MCU, so countdown the restart interval
                if (--z->todo <= 0) {
