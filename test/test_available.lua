@@ -102,6 +102,16 @@ do
         local got = card.fame_label({fame = c[1], fame_level = c[2]}, c[3])
         check(('FAME-1: %s, %s in %s'):format(tostring(c[1]), tostring(c[2]), c[3]), got == c[4], got)
     end
+    -- a region with no fame of its own: the town the entry starts in, when that town has one
+    for _, c in ipairs({
+        {'Outlands', '3', 'Norg', 'Outlands', 'Norg 3'}, {'Outlands', '3', 'Sea Serpent Grotto', 'Outlands', 'Fame 3'},
+        {'Other', '2', 'Selbina', 'Other Areas', 'Selbina 2'}, {'Other', '2', 'Mhaura', 'Other Areas', 'Fame 2'},
+        {'Kazham', '6', 'Norg', 'Outlands', 'Kazham 6'}, {'Outlands', '1', 'Norg', 'Outlands', nil},
+        {"San d'Oria", '3', 'Selbina', "San d'Oria", 'Fame 3'}, {nil, '4', 'Rabao', 'Outlands', 'Rabao 4'},
+    }) do
+        local got = card.fame_label({fame = c[1], fame_level = c[2], start_zone = c[3]}, c[4])
+        check(('FAME-1b: %s, %s, starts in %s, in %s'):format(tostring(c[1]), c[2], c[3], c[4]), got == c[5], got)
+    end
     check('FAME-1: no entry', card.fame_label(nil, 'Jeuno') == nil)
 end
 

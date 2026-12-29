@@ -34,7 +34,9 @@ end
 
 -- The fame an entry asks for, short enough for the end of a list row: "Fame 3", or "Norg 3" when the fame is that of a town other
 -- than the list's own (`here`, the list's name); a coalition rank as its word. nil when there is nothing to say: fame 1, which every
--- character has, or none known. The wiki's other regions ("Other", "Abyssea - Altepa") are headings, not places with a fame of their own.
+-- character has, or none known. The wiki's other regions ("Other", "Abyssea - Altepa") are headings, not places with a fame of their own:
+-- under one of those the town is the one the entry starts in, when that town has a fame (the wiki files five quests that start in
+-- Norg, and ask for Norg's fame, under "Outlands"), so a list of several towns names one on every row.
 local FAME_TOWNS = {["San d'Oria"] = true, Bastok = true, Windurst = true, Jeuno = true, Kazham = true, Rabao = true,
                     Selbina = true, Norg = true}
 local NO_LEVEL = {none = true, unknown = true}
@@ -48,8 +50,8 @@ function card.fame_label(entry, here)
         return word and not NO_LEVEL[word:lower()] and word or nil
     end
     if n <= 1 then return nil end
-    local town = FAME_TOWNS[entry.fame] and entry.fame ~= here and entry.fame
-    return (town or 'Fame') .. ' ' .. n
+    local town = (FAME_TOWNS[entry.fame] and entry.fame) or (FAME_TOWNS[entry.start_zone] and entry.start_zone)
+    return (town and town ~= here and town or 'Fame') .. ' ' .. n
 end
 
 -- the card's ZONE as two pieces, the zone and its position "(K-6)" (nil when there is none): the screen keeps them together
