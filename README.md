@@ -21,10 +21,12 @@ game's interface, in whichever of the eight window styles you have set in the ga
 - [Installation](#installation)
 - [Using it](#using-it)
 - [With a controller](#with-a-controller)
+- [With a keyboard](#with-a-keyboard)
 - [Commands](#commands)
 - [What is tracked](#what-is-tracked)
 - [Walkthroughs](#walkthroughs)
 - [Pictures and credits](#pictures-and-credits)
+- [The text font](#the-text-font)
 - [The native layer](#the-native-layer)
 - [Upgrading from version 1](#upgrading-from-version-1)
 - [Licence](#licence)
@@ -464,7 +466,8 @@ BSD 3-Clause.
 `certs/cacert.pem` is Mozilla's CA certificate list as extracted by the curl project
 (https://curl.se/docs/caextract.html), under the Mozilla Public License 2.0.
 
-`plugin/nui/stb_image.h` is Sean Barrett's stb_image, public domain / MIT.
+`plugin/nui/stb_image.h` is Sean Barrett's stb_image 2.34, public domain / MIT, with the one change
+[nui](https://github.com/jintawk/nui#licence) describes.
 
 Final Fantasy XI is a trademark of Square Enix. This project is not affiliated with or endorsed by
 Square Enix.
