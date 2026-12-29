@@ -58,6 +58,7 @@ struct D3D8Backend {
         unsigned tex_gen = 0;
         bool used = false;
         std::vector<Vtx> v;
+        std::vector<Batch> batches;   // the list's own, or merged again after a fit (merge_moved)
     };
     std::vector<Xform> xcache;
 };
@@ -65,5 +66,9 @@ struct D3D8Backend {
 // A managed A8R8G8B8 texture holding argb (w x h rows, top first), with one reference: the body of
 // every cache create callback. Null on failure.
 IDirect3DTexture8* create_texture(IDirect3DDevice8* dev, uint32_t const* argb, int w, int h);
+
+// The render thread: one w x h rectangle of a texture create_texture made, from argb (w to a row), or made
+// transparent when argb is null. false when the texture cannot be locked.
+bool write_texture(IDirect3DTexture8* t, int x, int y, int w, int h, uint32_t const* argb);
 
 }  // namespace nui

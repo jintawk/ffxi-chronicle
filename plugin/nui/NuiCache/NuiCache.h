@@ -156,7 +156,7 @@ static_assert(256 + 64 * NUICACHE_CLIENTS + 128 * 384 <= NUICACHE_MAP_SIZE, "rec
 
 // ---- public types -------------------------------------------------------------------------------
 
-enum NcKind : std::uint32_t { NC_ATLAS = 1, NC_ITEM_ICON = 2, NC_PICTURE = 3 };   // 4+ reserved (C.3)
+enum NcKind : std::uint32_t { NC_ATLAS = 1, NC_ITEM_ICON = 2, NC_PICTURE = 3, NC_FONT = 4 };   // 5+ reserved (C.3)
 enum NcThread { NC_RENDER = 0, NC_LUA = 1 };
 enum NcResult { NC_FAILED = 0, NC_HIT = 1, NC_CREATED = 2, NC_PRIVATE = 3, NC_BUSY = 4 };
 enum NcFrame { NC_FRAME_OK = 0, NC_FRAME_RESET = 1, NC_FRAME_SKIP = 2 };
@@ -164,6 +164,7 @@ enum NcFrame { NC_FRAME_OK = 0, NC_FRAME_RESET = 1, NC_FRAME_SKIP = 2 };
 struct NcKey {
     std::uint32_t kind, fmt, a, b;     // kind 1 ATLAS (a = window type), 2 ITEM_ICON (a = item id),
     std::uint64_t hash;                // 3 PICTURE (a, b = max w, h); hash = install dir or content
+                                       // 4 FONT (a = px | weight << 16, b = character set); hash = font
 };
 
 // What a create callback made. bytes = what the entry accounts for the budget (w * h * 4).
@@ -296,9 +297,29 @@ inline void unlock(NcHeader* h) {
 #endif
 }
 
-// IUnknown::Release through the vtable (slot 2, __stdcall): the object's code lives in d3d8.
+// Is the object's Release still there to call? A texture keeps its device alive, but not the DLL its code is in:
+// at the end of the game a Lua state can close, and give its textures back, after d3d8 has been unloaded.
+inline bool com_callable(void* obj) {
+    auto const committed = [](void const* p, std::size_t n, DWORD protect) {
+        MEMORY_BASIC_INFORMATION r {};
+        if (!p || !VirtualQuery(p, &r, sizeof(r)) || r.State != MEM_COMMIT || (r.Protect & PAGE_GUARD)) return false;
+        return (r.Protect & protect) != 0 &&
+               reinterpret_cast<char const*>(p) + n <= static_cast<char const*>(r.BaseAddress) + r.RegionSize;
+    };
+    DWORD const exec = PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+    DWORD const read = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | (exec & ~DWORD(PAGE_EXECUTE));
+    if (!committed(obj, sizeof(void*), read)) return false;
+    void* const* const vtbl = *static_cast<void* const* const*>(obj);
+    return committed(vtbl, 3 * sizeof(void*), read) && committed(vtbl[2], 1, exec);
+}
+
+// IUnknown::Release through the vtable (slot 2, __stdcall): the object's code lives in d3d8. One whose code has
+// gone is forgotten.
 inline unsigned long com_release(void* obj) {
     typedef unsigned long(__stdcall * release_fn)(void*);
+#ifndef NUI_FAULT_RELEASE_BLIND            // self-test: called whatever has become of it
+    if (!com_callable(obj)) return 0;
+#endif
     release_fn const fn = (*reinterpret_cast<release_fn**>(obj))[2];
     unsigned long const r = fn(obj);
 #ifdef NUI_FAULT_DOUBLE_RELEASE

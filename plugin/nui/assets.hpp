@@ -51,6 +51,10 @@ struct WGlyph {                // window title glyph (ASCII 0x20 + i): the font 
     float w, h, top, adv;      // size, top relative to the window's top edge, advance; w == 0: none (spaces advance)
 };
 
+// The baseline of the text font in its 16 px cell on the client this was written against (rows from the cell's top, which
+// is a T command's y): what Assets::base is when it cannot be found in the font itself.
+constexpr int kMojiBase = 14;
+
 struct Assets {
 #ifdef NUI_TEST_CLOCK                       // test (test_render "ex"): how many are alive in this module
     Assets();
@@ -60,6 +64,7 @@ struct Assets {
     std::vector<uint32_t> atlas;            // kAtlasW * kAtlasH, 0xAARRGGBB
     signed char widths[96] {};              // moji advance widths, ASCII 0x20..0x7F
     bool widths_from_game = false;
+    int base = kMojiBase;                   // moji: rows from the cell's top to the baseline, found in the font's pixels
     Glyph title[95] {};
     WGlyph wtitle[95] {};
     bool have_wtitle = false;
@@ -67,13 +72,27 @@ struct Assets {
     std::vector<std::vector<SpriteQuad>> frame;   // 'menu    win00' sprites
     std::string log;
 
+    // Where the menu DAT's pieces were found, for a later load of the same install (`same`, below)
+    struct MenuPlace {
+        std::string dir, path;              // the install, the menu DAT; path empty: not every piece was there
+        unsigned fid = 0;
+        uint32_t off[4] {};                 // the chunks of moji, gauge, font and menu2fon
+        std::string note;                   // what the log said of the title font's sheet
+    } menu;
+    // What this load cost: bytes read from the window DAT and the menu DAT, the largest temporary for a texture
+    std::size_t read_bytes = 0, temp_bytes = 0;
+
     // ffxi_dir ends with a backslash; window_type 1-8. want_pixels false: everything but the atlas
     // pixels (fonts' widths and glyph table, the frame recipe; atlas stays empty), for a module that
     // finds the atlas in the shared cache (cache.hpp).
     // True once the text font is there, which is the floor: everything else falls back (built-in
     // advance widths, a plain frame for missing window art, a flat bar for a missing gauge), and
     // `log` names each piece that is missing, why, and the folder it was read from.
-    bool load(std::string const& ffxi_dir, int window_type, unsigned menu_fid = 39542, bool want_pixels = true);
+    // same: an Assets loaded before, or null. The menu DAT (fonts, gauge) is the same for every window type,
+    // so when `same` holds all of it from this install its metrics are copied and only the pixels are read, each
+    // from where it was found; without pixels the menu DAT is not opened.
+    bool load(std::string const& ffxi_dir, int window_type, unsigned menu_fid = 39542, bool want_pixels = true,
+              Assets const* same = nullptr);
     // the title font can be drawn: its glyphs were read and 'M' has a height (review REND-9)
     bool title_ok() const { return have_title && title['M' - 0x20].lh > 0; }
 };

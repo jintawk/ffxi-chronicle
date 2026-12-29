@@ -10,11 +10,16 @@
 //                                     luma times col); any other value is 0, as before 1.1.0
 //   I x y size id col [fx]            an item's icon from the game's DATs (one texture per icon);
 //                                     fx 2 = grey (1.1.0), absent or anything else = colour
+//   F font x y col style text         text in a system font (a handle from font(); UTF-8); y = the top of the line;
+//                                     style bits (FaceStyle): 1 a black shadow 1 px right and down, 2 the glyphs added
+//                                     as T's are, else blended; any value but 0 to 3 is 0
 //   G x y w h frac col                the HUD gauge
 //   C x0 y0 x1 y1                     push a clip rectangle;   c   pop it
 #include "ops.hpp"
 
 #include "client.hpp"
+#include "face.hpp"
+#include "pages.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -52,9 +57,13 @@ void sanitize(Cmd& c) {
     case 'R': case 'C': coord(0, 3); break;
     case 'Q': c.f[0] = clamp_to(c.f[0], -1e9f, 1e9f); coord(1, 8); c.f[9] = finite_or_0(c.f[9]); break;
     case 'I': coord(0, 1); size(2, 2); coord(3, 3); break;
+    case 'F': c.f[0] = clamp_to(c.f[0], -1e9f, 1e9f); coord(1, 2); break;
     case 'G': coord(0, 1); size(2, 3); coord(4, 4); break;
     }
 }
+
+// F's style: a value that is none of its own is 0, as Q's filter and I's fx are
+float font_style(float v) { return v == 1.0f || v == 2.0f || v == 3.0f ? v : 0.0f; }
 
 #ifdef NUI_TEST_REFERENCE                 // the tests' reference build: the parser of before 1.2.0
 uint32_t col(std::string const& s) {
@@ -102,6 +111,7 @@ bool parse_reference(std::string const& text, std::vector<Cmd>& out, std::string
         case 'Q': if (!need(12)) return false; nums(1, 9); c.col = col(a[10]); c.f[9] = f(a[11]); break;
         case 'I': if (!need(6)) return false; nums(1, 4); c.col = col(a[5]); c.f[4] = a.size() > 6 && f(a[6]) == 2.0f ? 1.0f : 0.0f; break;
         case 'G': if (!need(7)) return false; nums(1, 5); c.col = col(a[6]); break;
+        case 'F': if (!need(7)) return false; nums(1, 3); c.col = col(a[4]); c.f[3] = font_style(f(a[5])); c.s = a[6]; break;   // kept in step
         case 'C': if (!need(5)) return false; nums(1, 4); break;
         case 'c': break;
         default: { char b[64]; std::snprintf(b, sizeof(b), "line %d: unknown command", lineno); err = b; return false; }
@@ -235,6 +245,7 @@ bool ops_parse(char const* text, std::size_t n, std::vector<Cmd>& out, std::stri
         case 'Q': if (!need(12)) return false; nums(1, 9); c.col = colour(a[10]); c.f[9] = num(a[11]); break;
         case 'I': if (!need(6)) return false; nums(1, 4); c.col = colour(a[5]); c.f[4] = na > 6 && num(a[6]) == 2.0f ? 1.0f : 0.0f; break;
         case 'G': if (!need(7)) return false; nums(1, 5); c.col = colour(a[6]); break;
+        case 'F': if (!need(7)) return false; nums(1, 3); c.col = colour(a[4]); c.f[3] = font_style(num(a[5])); str(6); break;
         case 'C': if (!need(5)) return false; nums(1, 4); break;
         case 'c': break;
         default: { char b[64]; std::snprintf(b, sizeof(b), "line %d: unknown command", lineno); err = b; return false; }
@@ -257,38 +268,115 @@ void ops_icons(std::vector<Cmd> const& cmds, std::set<int>& ids) {
 namespace {
 // an upper bound of the quads a command list makes (1.2.0: the list is reserved once instead of
 // doubling from empty); only an allocation hint, so odd values are clamped, never trusted
-std::size_t quads_upper(std::vector<Cmd> const& cmds) {
+std::size_t quads_upper(std::vector<Cmd> const& cmds, unsigned char const* seen) {
     auto cells = [](float len, float step) {
         return len > 0 && len < 1e5f ? std::size_t(len / step) + 1 : std::size_t(0);
     };
     std::size_t n = 0;
     for (Cmd const& c : cmds) {
+        if (seen && !*seen++) continue;
         switch (c.k) {
         case 'W': n += cells(c.f[2], 128) * (cells(c.f[3], 128) + 1) + 2 * cells(c.f[3], 32) + 2 * cells(c.f[2], 32) + 12 + c.s.size(); break;
         case 'T': case 'H': case 'M': n += c.s.size(); break;
+#ifndef NUI_FAULT_FONT_NO_RESERVE         // self-test: F's quads not counted
+        case 'F': n += int(c.f[3]) & kFaceShadow ? 2 * c.s.size() : c.s.size(); break;
+#endif
         case 'G': n += 6; break;
         case 'R': case 'Q': case 'I': n += 1; break;
         }
     }
     return std::min<std::size_t>(n, 1 << 17);
 }
+
+// A scrolled layer (layer_pos with a clip) shows a few of its commands, and a step of the wheel changes which.
+// Rather than run all of them to have DrawList::quad throw nearly every quad away, the box each command draws in
+// is kept from the first build and the commands outside the clip are not run. The quads that are left are made
+// by the same code from the same numbers, so the list is the full build's byte for byte (test_build, "scroll").
+Rect const kNowhere {1e9f, 1e9f, -1e9f, -1e9f}, kAnywhere {-1e9f, -1e9f, 1e9f, 1e9f};
+
+// The box of a command that must not depend on what a build happened to draw: an icon draws nothing until its
+// DAT is known, text in a system font none until there is that font; clip commands and any kind not listed here
+// always run.
+bool fixed_extent(Ui const& ui, Cmd const& c, Rect& r) {
+    switch (c.k) {
+    case 'W': case 'T': case 'H': case 'M': case 'R': case 'Q': case 'G': return false;      // what quad() is given
+#if defined(NUI_FAULT_SCROLL_ICON_POINT)  // self-test: an icon taken for its corner
+    case 'I': r = Rect {c.f[0], c.f[1], c.f[0], c.f[1]}; return true;
+#elif !defined(NUI_FAULT_SCROLL_ICON_BOX) // self-test: an icon not known yet has no box, and never comes
+    case 'I': r = Rect {c.f[0], c.f[1], c.f[0] + c.f[2], c.f[1] + c.f[2]}; return true;
+#else
+    case 'I': return false;
+#endif
+    case 'F': {
+        // a glyph's place is rounded with the layer's offset in it, so its box at one offset is not its box at another
+        auto const it = ui.fonts ? ui.fonts->find(int(c.f[0])) : std::map<int, FontFace>::const_iterator();
+        if (!ui.fonts || it == ui.fonts->end()) break;          // no font (yet): always run
+        r = face_box(it->second, c.f[1], c.f[2], c.s, (int(c.f[3]) & kFaceShadow) != 0);
+        return true;
+    }
+    }
+    r = kAnywhere;
+    return true;
+}
+
+// Which commands can draw inside the list's outermost clip. A pixel of slack on every side: the build adds the
+// offset in the FPU's precision and here it is rounded to a float (offsets and coordinates are below 2^17, where
+// a float's step is 1/64). A nested clip only makes the visible part smaller.
+struct View {
+    float x0, y0, x1, y1;                 // the clip in the commands' own coordinates
+    explicit View(DrawList const& dl);
+    bool shows(Rect const& e) const { return !(e.y1 < y0 || e.y0 > y1 || e.x1 < x0 || e.x0 > x1); }
+};
+View::View(DrawList const& dl) {
+#ifndef NUI_FAULT_SCROLL_TIGHT            // self-test: the clip taken a pixel too small
+    float const slack = 1.0f;
+#else
+    float const slack = -1.0f;
+#endif
+    Rect const& c = dl.clip.back();
+    x0 = c.x0 - dl.ox - slack;
+    y0 = c.y0 - dl.oy - slack;
+    x1 = c.x1 - dl.ox + slack;
+    y1 = c.y1 - dl.oy + slack;
+}
 }  // namespace
 #endif
 
-void ops_replay(Ui& ui, std::vector<Cmd> const& cmds, TextureStore* store, bool (*have_icon)(int, std::uint64_t)) {
-    ops_draw(ui, cmds, store, have_icon);
+std::size_t ops_replay(Ui& ui, std::vector<Cmd> const& cmds, TextureStore* store, bool (*have_icon)(int, std::uint64_t),
+                       std::vector<Rect>* extents) {
+    std::size_t const n = ops_draw(ui, cmds, store, have_icon, extents);
 #ifndef NUI_TEST_REFERENCE                // the tests' reference build: the batches of before 1.2.0
-    merge_batches(ui.dl);
+    merge_batches(ui.dl, true);
 #endif
+    return n;
 }
 
-void ops_draw(Ui& ui, std::vector<Cmd> const& cmds, TextureStore* store, bool (*have_icon)(int, std::uint64_t)) {
+std::size_t ops_draw(Ui& ui, std::vector<Cmd> const& cmds, TextureStore* store, bool (*have_icon)(int, std::uint64_t),
+                     std::vector<Rect>* extents) {
 #ifndef NUI_TEST_REFERENCE
-    std::size_t const q = quads_upper(cmds);
+    std::vector<unsigned char> seen;      // a flag a command, empty: all of them
+    std::vector<Rect> found;              // the boxes this call finds; kept only once they are whole
+    View const view(ui.dl);
+    if (extents && !cmds.empty() && extents->size() == cmds.size()) {
+        seen.reserve(cmds.size());
+        for (Rect const& e : *extents) seen.push_back(view.shows(e));
+    } else if (extents) found.assign(cmds.size(), kNowhere);
+    std::size_t const q = quads_upper(cmds, seen.empty() ? nullptr : seen.data());
     ui.dl.v.reserve(ui.dl.v.size() + 6 * q);
     ui.dl.batches.reserve(ui.dl.batches.size() + q / 2 + 16);
+#else
+    (void)extents;
 #endif
     for (Cmd const& c : cmds) {
+#ifndef NUI_TEST_REFERENCE
+        std::size_t const at = std::size_t(&c - cmds.data());
+        if (!seen.empty() && !seen[at]) continue;
+        ui.dl.extent = nullptr;
+        if (!found.empty()) {
+            if (!fixed_extent(ui, c, found[at])) ui.dl.extent = &found[at];
+            else if (!view.shows(found[at])) continue;       // its box is known without running it
+        }
+#endif
         float const* v = c.f;
         switch (c.k) {
         case 'W': ui.window(v[0], v[1], v[2], v[3], c.s.c_str(), v[4] != 0); break;
@@ -304,11 +392,28 @@ void ops_draw(Ui& ui, std::vector<Cmd> const& cmds, TextureStore* store, bool (*
             break;
         }
         case 'I': {
-            // one texture per icon (cache.hpp, C.8): a run of icons is a run of batches
+            // one texture per icon (cache.hpp, C.8): a run of icons is a run of batches, unless the module puts its
+            // icons on pages (pages.hpp): then the icon is a cell of a page's texture
             int const id = int(v[3]);
-            if (!store || !store->icon_exists(id, have_icon)) break;
-            ui.dl.quad(icon_handle(id), (v[2] == kIconCell ? kPoint : kLinear) | (v[4] != 0 ? kGrey : 0), v[0], v[1], v[0] + v[2], v[1] + v[2], 0, 0,
-                       kIconCell, kIconCell, c.col);
+            if (!store) break;
+            int tex = icon_handle(id), u = 0, t = 0;
+            IconPlace const* const p = store->places ? find_place(*store->places, id) : nullptr;
+            if (p) {
+                tex = page_handle(p->cell / kPageCells);
+                u = cell_x(p->cell) + 1;
+                t = cell_y(p->cell) + 1;
+            } else if (!store->icon_exists(id, have_icon)) {
+                break;
+            }
+            ui.dl.quad(tex, (v[2] == kIconCell ? kPoint : kLinear) | (v[4] != 0 ? kGrey : 0), v[0], v[1], v[0] + v[2], v[1] + v[2], float(u), float(t),
+                       float(u + kIconCell), float(t + kIconCell), c.col);
+            break;
+        }
+        case 'F': {
+            // a handle that is no font (freed, or from before stop()) draws nothing
+            if (!ui.fonts) break;
+            auto const it = ui.fonts->find(int(v[0]));
+            if (it != ui.fonts->end()) face_text(ui.dl, it->first, it->second, v[1], v[2], c.s, c.col, int(v[3]));
             break;
         }
         case 'G': ui.gauge(v[0], v[1], v[2], v[3], v[4], c.col); break;
@@ -316,6 +421,12 @@ void ops_draw(Ui& ui, std::vector<Cmd> const& cmds, TextureStore* store, bool (*
         case 'c': ui.dl.pop_clip(); break;
         }
     }
+#ifndef NUI_TEST_REFERENCE
+    ui.dl.extent = nullptr;
+    if (!found.empty()) extents->swap(found);
+    if (!seen.empty()) return std::size_t(std::count(seen.begin(), seen.end(), 1));
+#endif
+    return cmds.size();
 }
 
 int ops_text(Ui& ui, std::string const& text, std::string& err, TextureStore* store) {

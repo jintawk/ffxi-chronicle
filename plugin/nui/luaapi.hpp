@@ -34,6 +34,10 @@ struct LuaApi {
     int(__cdecl* toboolean)(lua_State*, int) = nullptr;
     double(__cdecl* tonumber)(lua_State*, int) = nullptr;
     char const*(__cdecl* tolstring)(lua_State*, int, std::size_t*) = nullptr;
+    // may be missing in a host: ready() does not ask for them
+    void*(__cdecl* newuserdata)(lua_State*, std::size_t) = nullptr;
+    void*(__cdecl* touserdata)(lua_State*, int) = nullptr;
+    int(__cdecl* setmetatable)(lua_State*, int) = nullptr;
 
     bool ready() const {
         return createtable && pushcclosure && setfield && getfield && pushvalue && pushstring && pushlstring && pushnumber &&
@@ -41,7 +45,7 @@ struct LuaApi {
     }
 };
 
-constexpr int kLuaGlobalsIndex = -10002;
+constexpr int kLuaGlobalsIndex = -10002, kLuaRegistryIndex = -10000;
 constexpr int kTNil = 0, kTBoolean = 1, kTNumber = 3, kTString = 4, kTTable = 5;
 
 // One instance per module (an inline function's static is shared by every file of one DLL).
@@ -83,6 +87,9 @@ inline bool bind_lua() {
         bind(m, g.toboolean, "lua_toboolean");
         bind(m, g.tonumber, "lua_tonumber");
         bind(m, g.tolstring, "lua_tolstring");
+        bind(m, g.newuserdata, "lua_newuserdata");
+        bind(m, g.touserdata, "lua_touserdata");
+        bind(m, g.setmetatable, "lua_setmetatable");
         if (g.ready()) return true;
     }
     return false;

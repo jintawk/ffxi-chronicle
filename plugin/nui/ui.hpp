@@ -9,10 +9,13 @@
 #include "assets.hpp"
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
 namespace nui {
+
+struct FontFace;          // face.hpp
 
 enum Tex : int { kTexAtlas = 0 };
 // a batch's filter: kPoint or kLinear, plus the kGrey flag (1.1.0): the quad's texture drawn
@@ -42,12 +45,23 @@ inline uint32_t argb(int r, int g, int b, int a = 255) {
 struct DrawList {
     std::vector<Vtx> v;
     std::vector<Batch> batches;
+    std::vector<uint32_t> order; // after a merge that moved quads: each quad's place in the drawn order; else empty
     std::vector<Rect> clip {{-1e9f, -1e9f, 1e9f, 1e9f}};
     int blend = 0;               // applied to the quads that follow
     float ox = 0, oy = 0;        // translation applied to every quad that follows
+    Rect* extent = nullptr;      // grown by every quad that follows, before the translation and the clip (ops_draw)
 
     // empty, with `base` as the outermost clip rectangle
-    void clear(Rect base = {-1e9f, -1e9f, 1e9f, 1e9f}) { v.clear(); batches.clear(); clip.assign(1, base); ox = oy = 0; }
+    void clear(Rect base = {-1e9f, -1e9f, 1e9f, 1e9f}) {
+        v.clear();
+        batches.clear();
+#ifndef NUI_FAULT_STALE_ORDER             // self-test: a list used again keeps the order of the one before
+        order.clear();
+#endif
+        clip.assign(1, base);
+        ox = oy = 0;
+        extent = nullptr;
+    }
     void push_clip(Rect r);
     void pop_clip() { if (clip.size() > 1) clip.pop_back(); }
     // a textured quad in pixels; uv in texture pixels; c[4] = TL TR BL BR colours
@@ -57,15 +71,30 @@ struct DrawList {
               float v1, uint32_t c) { uint32_t cc[4] = {c, c, c, c}; quad(tex, filter, x0, y0, x1, y1, u0, v0, u1, v1, cc); }
 };
 
+// Whether six vertices (a quad of a point-filtered atlas batch, texels not normalised) are plain colour: every
+// texel in the atlas's white block, as Ui::rect draws. Only such quads are fitted to whole pixels at a fractional
+// scale (the backend's scale_and_fit); textured quads are never moved.
+inline bool solid_quad(Batch const& b, Vtx const* q) {
+    if (b.tex != kTexAtlas || (b.filter & kLinear)) return false;
+    for (int i = 0; i < 6; ++i)
+        if (!(q[i].u >= kWhiteX && q[i].u <= kWhiteX + 8 && q[i].v >= kWhiteY && q[i].v <= kWhiteY + 8)) return false;
+    return true;
+}
+
 // Reorder a finished list's quads into as few batches as overlap allows (1.2.0; ui.cpp says why the
 // pixels are identical). Returns the batch count. ops_replay calls it; call it yourself after
-// drawing into a list with the widgets directly. Lists not made of whole quads are left alone.
-int merge_batches(DrawList& dl);
+// drawing into a list with the widgets directly. A merged list can be drawn into and merged again, any number of
+// times; merge after the last draw, for the order of the quads is only known up to there. Lists not made of whole
+// quads are left alone.
+// lua_thread: a layer build on the Lua thread, which keeps the merge's working memory for its next one. Never from a
+// draw: the backend merges a list again on the render thread, at the same time.
+int merge_batches(DrawList& dl, bool lua_thread = false);
 
 // Widgets. Coordinates are screen pixels (the game's UI at 1:1, as on the user's 4K client).
 struct Ui {
     Assets const& a;
     DrawList& dl;
+    std::map<int, FontFace> const* fonts = nullptr;      // handle -> system font, for the F command (null: none)
 
     // a window in the game's own type-N look, assembled from 'menu    win00' at any size
     void window(float x, float y, float w, float h, char const* title, bool active = false);

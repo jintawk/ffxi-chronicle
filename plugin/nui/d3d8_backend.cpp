@@ -2,7 +2,9 @@
 #include "d3d8_backend.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
+#include <utility>
 #include <vector>
 
 namespace nui {
@@ -35,6 +37,19 @@ IDirect3DTexture8* create_texture(IDirect3DDevice8* dev, uint32_t const* argb, i
     return t;
 }
 
+bool write_texture(IDirect3DTexture8* t, int x, int y, int w, int h, uint32_t const* argb) {
+    RECT const r {x, y, x + w, y + h};
+    D3DLOCKED_RECT lr;
+    if (!t || FAILED(t->LockRect(0, &lr, &r, 0))) return false;
+    for (int j = 0; j < h; ++j) {
+        char* const row = static_cast<char*>(lr.pBits) + j * lr.Pitch;
+        if (argb) std::memcpy(row, argb + size_t(j) * w, size_t(w) * 4);
+        else std::memset(row, 0, size_t(w) * 4);
+    }
+    t->UnlockRect(0);
+    return true;
+}
+
 void D3D8Backend::attach(int handle, NcRef const& ref) {
     drop(handle);
     ++tex_gen;
@@ -49,7 +64,7 @@ void D3D8Backend::attach(int handle, NcRef const& ref) {
 
 namespace {
 // a private ref waits for the render thread (flush_pending); a shared one is given back now
-void give_back(std::vector<NcRef>& pending, NcRef& ref) {
+void give_back([[maybe_unused]] std::vector<NcRef>& pending, NcRef& ref) {
     if (!ref.obj) return;
 #ifndef NUI_FAULT_RELEASE_ON_LUA          // self-test: private textures Released by the caller's thread (before 1.2.5)
     if (ref.entry < 0) {
@@ -122,7 +137,7 @@ struct GreySave {
         d->GetTexture(2, &t2);
     }
     // before the colour restore, which then puts back stage 1's COLOROP / ALPHAOP over this copy
-    void restore(IDirect3DDevice8* d) {
+    void restore([[maybe_unused]] IDirect3DDevice8* d) {
         if (!saved) return;
 #ifndef NUI_FAULT_GREY_NO_RESTORE         // self-test: a renderer that leaves its grey stages behind
         d->SetRenderState(D3DRS_TEXTUREFACTOR, tf);
@@ -190,6 +205,301 @@ void grey_off(IDirect3DDevice8* d) {
     (void)d;
 #endif
 }
+
+// Quads at a fractional scale. At 1.1, say, many pixel centres fall exactly on a texel edge (every 11th row of a
+// window placed on whole units), and a point-filtered sample there takes the texel on either side by the
+// rounding of its triangle's interpolation. So the same row of a window's body showed one texel row in one
+// tile (or one half of a tile) and the next in another, and the first column of a tile could show the texel
+// left of its piece in the atlas: short lines along the tiles. The texture coordinates are moved so that the
+// samples lie kNudge px further along the quad: a tie always takes the texel after the edge, and the last
+// sample still stays inside the quad's own texels. Positions and colours are not touched.
+constexpr float kTie = 1.0f / 1024;       // px: an edge this close to a pixel centre is on it
+constexpr float kNudge = 1.0f / 64;       // px: well above the rasteriser's 1/256 px grid, well below a texel
+constexpr float kInside = 1.0f / 128;     // px: the last sample's least distance from the quad's end
+
+// one axis of a quad: edges e0 < e1 (px), texels t0, t1
+void nudge_axis(float e0, float e1, float& t0, float& t1) {
+    float const a = std::ceil(e0 - 0.5f - kTie), b = std::ceil(e1 - 0.5f - kTie);   // the first pixel in, the first one out
+    if (!(b > a)) return;                 // no pixel centre between them: draws nothing
+    float const len = e1 - e0, k = (t1 - t0) / len;
+    float const c0 = a + 0.5f - e0, c1 = b - 0.5f - e0;                             // the end pixels' centres, from e0
+    float const s0 = std::min(c0 + kNudge, len - kInside), s1 = std::min(c1 + kNudge, len - kInside);   // where they sample
+    float const step = c1 > c0 ? (s1 - s0) / (c1 - c0) : 1.0f;
+    t1 = t0 + (s0 + (len - c0) * step) * k;
+    t0 = t0 + (s0 - c0 * step) * k;
+}
+
+// v: a list's vertices in render-target pixels, before D3D8's half pixel
+[[maybe_unused]] void nudge_texels(std::vector<Vtx>& v, std::vector<Batch> const& batches) {
+    for (Batch const& b : batches) {
+        if (b.filter & kLinear) continue;
+        for (uint32_t i = b.first; i + 6 <= b.first + b.count; i += 6) {
+            Vtx* const q = &v[i];         // DrawList::quad's six: TL TR BL, BL TR BR
+            float const x0 = q[0].x, y0 = q[0].y, x1 = q[5].x, y1 = q[5].y;
+            if (!(x0 < x1 && y0 < y1 && q[1].x == x1 && q[1].y == y0 && q[2].x == x0 && q[2].y == y1)) continue;
+            float u0 = q[0].u, v0 = q[0].v, u1 = q[5].u, v1 = q[5].v;
+            nudge_axis(x0, x1, u0, u1);
+            nudge_axis(y0, y1, v0, v1);
+            q[0].u = q[2].u = q[3].u = u0;
+            q[1].u = q[4].u = q[5].u = u1;
+            q[0].v = q[1].v = q[4].v = v0;
+            q[2].v = q[3].v = q[5].v = v1;
+        }
+    }
+}
+
+// Thin plain-colour quads (separators, outlines, bars). At a fractional scale a 1 px line covers no pixel centre
+// at some places and two at others, so lines vanished below scale 1 and differed in thickness above it. As a font
+// fits its stems to the grid, each axis gets one table from the edges of the list's plain-colour quads to whole
+// pixels: normally the pixel an edge has anyway, but the far edge of a thin quad goes round(thickness * scale)
+// pixels, at least one, after its near edge. Where a picture begins at the far edge (the top and left lines of a
+// frame round an icon), that edge stays and the near one moves, so the line does not cover the picture. Quads that share an edge still share it (an outline keeps its
+// corners), the order of the edges is kept, and no edge goes more than one pixel from its own place; where rows
+// are stacked closer than the pixels allow, that limit wins and fit() still gives each quad a pixel at least.
+constexpr float kThin = 4.0f;             // list pixels: the thickest quad that is fitted
+constexpr float kSame = 1.0f / 128;       // list pixels: edges this close are one edge
+constexpr float kPast = 1.0f / 16;       // px: how far past a pixel centre a moved edge goes
+constexpr float kFitMin = 0.5f;           // the smallest scale at which quads are fitted
+
+int pixel_of(float e) { return int(std::ceil(e - 0.5f - kTie)); }     // the first pixel at or after an edge
+
+struct FitAxis {
+    struct Edge { float at; int own, to; float thin; int from; bool art; };    // thin: the thinnest quad ending here, from: its near edge, art: a picture begins here
+    std::vector<Edge> e;
+    int find(float at) const {            // the edge at `at`, which is in the table
+        auto it = std::lower_bound(e.begin(), e.end(), at - kSame, [](Edge const& x, float y) { return x.at < y; });
+        if (it == e.end()) --it;
+        auto const next = it + 1;
+        if (next != e.end() && std::fabs(next->at - at) < std::fabs(it->at - at)) it = next;
+        return int(it - e.begin());
+    }
+    static int pixels(float thin, float scale) { return std::max(1, int(std::floor(thin * scale + 0.5f + kSame))); }
+    // quads: near and far edge in list pixels; art: near edges of the pictures and icons
+    void build(std::vector<std::pair<float, float>> const& quads, std::vector<float> const& art, float scale) {
+        e.clear();
+        for (auto const& q : quads)
+            for (float at : {q.first, q.second}) e.push_back(Edge {at, 0, 0, 0, -1, false});
+        std::sort(e.begin(), e.end(), [](Edge const& a, Edge const& b) { return a.at < b.at; });
+        e.erase(std::unique(e.begin(), e.end(), [](Edge const& a, Edge const& b) { return b.at - a.at < kSame; }), e.end());
+        for (Edge& x : e) x.own = x.to = pixel_of(x.at * scale);
+        for (auto const& q : quads) {
+            float const t = q.second - q.first;
+            if (t > kThin + kSame || pixel_of(q.second) == pixel_of(q.first)) continue;    // thick, or nothing at scale 1 either
+            Edge& stop = e[std::size_t(find(q.second))];
+            if (stop.from < 0 || t < stop.thin) { stop.thin = t; stop.from = find(q.first); }
+        }
+#ifndef NUI_FAULT_FIT_OVER_ART            // self-test: a line's far edge moved over the picture that begins there
+        for (float at : art) {
+            Edge& x = e[std::size_t(find(at))];
+            if (std::fabs(x.at - at) < kSame) x.art = true;
+        }
+        for (Edge const& x : e) {
+            if (!x.art || x.from < 0) continue;
+            Edge& a = e[std::size_t(x.from)];
+            if (a.from < 0) a.to = std::min(a.own + 1, std::max(a.own - 1, x.own - pixels(x.thin, scale)));
+        }
+#else
+        (void)art;
+#endif
+        for (std::size_t i = 1; i < e.size(); ++i) {
+            Edge& x = e[i];
+            if (x.from >= 0)
+                x.to = std::min(x.own + 1, std::max(x.own - 1, e[std::size_t(x.from)].to + pixels(x.thin, scale)));
+            x.to = std::max(x.to, e[i - 1].to);
+        }
+    }
+    // one quad's edges (list pixels) -> pixels
+    void fit(float a, float b, int& pa, int& pb) const {
+        Edge const& x = e[std::size_t(find(a))];
+        Edge const& y = e[std::size_t(find(b))];
+        pa = x.to;
+        pb = y.to;
+        if (pb <= pa && pixel_of(b) > pixel_of(a)) {                  // seen at scale 1: a pixel at least
+            if (pa <= y.own) pb = pa + 1; else pa = pb - 1;
+        }
+    }
+};
+
+// v: the list's vertices in list pixels; scaled here, plain-colour quads fitted. moved: the first vertex of each
+// quad placed anew.
+void scale_and_fit(std::vector<Vtx>& v, [[maybe_unused]] std::vector<Batch> const& batches, float scale,
+                   std::vector<uint32_t>& moved) {
+    moved.clear();
+    std::vector<uint32_t> solid;          // first vertex of each plain-colour quad
+    std::vector<float> art_x, art_y;      // where the pictures and icons begin
+#ifndef NUI_FAULT_THIN_LOST               // self-test: thin quads left to the pixel centres, as before
+    if (scale >= kFitMin && scale != std::floor(scale)) {
+        for (Batch const& b : batches)
+            for (uint32_t i = b.first; i + 6 <= b.first + b.count; i += 6) {
+                Vtx const* const q = &v[i];
+                if (b.tex != kTexAtlas) { art_x.push_back(q[0].x); art_y.push_back(q[0].y); }
+                if (solid_quad(b, q) && q[0].x < q[5].x && q[0].y < q[5].y && q[1].x == q[5].x && q[1].y == q[0].y &&
+                    q[2].x == q[0].x && q[2].y == q[5].y) solid.push_back(i);
+            }
+    }
+#endif
+    std::vector<int> to;                  // x0 y0 x1 y1 per quad, whole pixels
+    if (!solid.empty()) {
+        std::vector<std::pair<float, float>> xs, ys;
+        for (uint32_t i : solid) {
+            xs.emplace_back(v[i].x, v[i + 5].x);
+            ys.emplace_back(v[i].y, v[i + 5].y);
+        }
+        FitAxis fx, fy;
+        fx.build(xs, art_x, scale);
+        fy.build(ys, art_y, scale);
+        to.resize(solid.size() * 4);
+        for (std::size_t k = 0; k < solid.size(); ++k) {
+            fx.fit(xs[k].first, xs[k].second, to[k * 4], to[k * 4 + 2]);
+            fy.fit(ys[k].first, ys[k].second, to[k * 4 + 1], to[k * 4 + 3]);
+        }
+    }
+    for (auto& p : v) { p.x *= scale; p.y *= scale; }
+    for (std::size_t k = 0; k < solid.size(); ++k) {
+        int const* const t = &to[k * 4];
+        Vtx* const q = &v[solid[k]];
+        // only an edge that changes pixel, or lies so little after a pixel centre that the rasteriser's rounding would
+        // decide (one on the centre is certain, and stays with the edges of its neighbours), is placed anew, and no further than it takes: just past the last pixel centre in (far edge), just before the
+        // first (near edge), so the quad overlaps no neighbour for nothing
+        float at[4] = {q[0].x, q[0].y, q[5].x, q[5].y};
+        bool any = false;
+        for (int e = 0; e < 4; ++e) {
+            float const past = at[e] - 0.5f - std::floor(at[e]);
+            if (t[e] == pixel_of(at[e]) && !(past > kTie && past <= kInside)) continue;
+            any = true;
+            at[e] = float(t[e]) + (e < 2 ? 0.5f - kPast : kPast - 0.5f);
+        }
+        if (!any || !(at[0] < at[2] && at[1] < at[3])) continue;
+        moved.push_back(solid[k]);
+        for (int c = 0; c < 6; ++c) {     // TL TR BL, BL TR BR
+            q[c].x = at[c == 1 || c == 4 || c == 5 ? 2 : 0];
+            q[c].y = at[c == 2 || c == 3 || c == 5 ? 3 : 1];
+        }
+    }
+}
+
+// Whether a moved quad now overlaps a quad that merge_batches put on the other side of it than it was drawn: one
+// before it in the list and drawn after it, or the reverse (the quads of one batch are in their drawn order, so it is
+// always one of another batch). Every scroll step at a fractional scale asks this inside a draw, and nearly always
+// for nothing, so the list is looked at in chunks of kChunk quads: one that has no quad on the wrong side, or lies
+// elsewhere, is passed over whole, first for a run of kRun moved quads (neighbours in the list are mostly
+// neighbours on the screen), then for each of them.
+struct Chunk { float x0, y0, x1, y1; uint32_t lo, hi; };     // the box of its quads, and their first and last drawn place
+constexpr uint32_t kChunk = 32;
+constexpr std::size_t kRun = 16;
+
+#ifndef NUI_FAULT_ORDER_SLOW
+[[maybe_unused]] bool order_broken(std::vector<Vtx> const& v, std::vector<Batch> const& batches,
+                                   std::vector<uint32_t> const& order, std::vector<uint32_t> const& moved) {
+    if (moved.empty() || order.size() != v.size() / 6) return false;      // nothing moved, or never reordered
+    for (Batch const& b : batches)                         // merged twice before: not sure, so merge again
+        if (!std::is_sorted(order.begin() + b.first / 6, order.begin() + (b.first + b.count) / 6)) return true;
+    uint32_t const n = uint32_t(order.size());
+    static std::vector<Chunk> chunks;     // render thread
+    static std::vector<uint32_t> hits;
+    chunks.clear();
+    for (uint32_t q = 0; q < n; ++q) {
+        if (q % kChunk == 0) chunks.push_back(Chunk {v[q * 6].x, v[q * 6].y, v[q * 6].x, v[q * 6].y, order[q], order[q]});
+        Chunk& c = chunks.back();
+#ifndef NUI_FAULT_ORDER_CORNER            // self-test: a chunk's box from its quads' first corners only
+        for (uint32_t k = q * 6; k < q * 6 + 6; ++k) {
+#else
+        for (uint32_t k = q * 6; k < q * 6 + 1; ++k) {
+#endif
+            c.x0 = std::min(c.x0, v[k].x); c.y0 = std::min(c.y0, v[k].y);
+            c.x1 = std::max(c.x1, v[k].x); c.y1 = std::max(c.y1, v[k].y);
+        }
+        c.lo = std::min(c.lo, order[q]);
+        c.hi = std::max(c.hi, order[q]);
+    }
+    for (std::size_t r = 0; r < moved.size(); r += kRun) {
+        std::size_t const end = std::min(moved.size(), r + kRun);
+        Chunk run {v[moved[r]].x, v[moved[r]].y, v[moved[r] + 5].x, v[moved[r] + 5].y, order[moved[r] / 6], order[moved[r] / 6]};
+        uint32_t first = moved[r] / 6, last = first;
+        for (std::size_t i = r + 1; i < end; ++i) {
+            uint32_t const m = moved[i], q = m / 6;
+            run.x0 = std::min(run.x0, v[m].x); run.y0 = std::min(run.y0, v[m].y);
+            run.x1 = std::max(run.x1, v[m + 5].x); run.y1 = std::max(run.y1, v[m + 5].y);
+            run.lo = std::min(run.lo, order[q]); run.hi = std::max(run.hi, order[q]);
+            first = std::min(first, q); last = std::max(last, q);
+        }
+        hits.clear();
+        for (uint32_t c = 0; c < chunks.size(); ++c) {
+            Chunk const& k = chunks[c];
+            if (k.x0 >= run.x1 || k.x1 <= run.x0 || k.y0 >= run.y1 || k.y1 <= run.y0) continue;
+            if ((c * kChunk < last && k.hi > run.lo) || ((c + 1) * kChunk > first && k.lo < run.hi)) hits.push_back(c);
+        }
+        for (std::size_t i = r; i < end; ++i) {
+            uint32_t const m = moved[i], q = m / 6, mine = order[q];
+            float const x0 = v[m].x, y0 = v[m].y, x1 = v[m + 5].x, y1 = v[m + 5].y;
+            for (uint32_t c : hits) {
+                Chunk const& k = chunks[c];
+                if (k.x0 >= x1 || k.x1 <= x0 || k.y0 >= y1 || k.y1 <= y0) continue;
+                for (uint32_t j = c * kChunk; j < std::min(n, (c + 1) * kChunk); ++j) {
+                    if (j == q || (j < q) == (order[j] < mine)) continue;      // on the side it was drawn
+                    float ax = v[j * 6].x, ay = v[j * 6].y, bx = ax, by = ay;
+                    for (uint32_t e = j * 6 + 1; e < j * 6 + 6; ++e) {
+                        ax = std::min(ax, v[e].x); ay = std::min(ay, v[e].y);
+                        bx = std::max(bx, v[e].x); by = std::max(by, v[e].y);
+                    }
+                    if (!(ax >= x1 || bx <= x0 || ay >= y1 || by <= y0)) return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+#else                                     // self-test: every moved quad against every quad
+[[maybe_unused]] bool order_broken(std::vector<Vtx> const& v, std::vector<Batch> const& batches,
+                                   std::vector<uint32_t> const& order, std::vector<uint32_t> const& moved) {
+    if (moved.empty() || order.size() != v.size() / 6) return false;      // nothing moved, or never reordered
+    for (Batch const& b : batches)                         // merged twice before: not sure, so merge again
+        if (!std::is_sorted(order.begin() + b.first / 6, order.begin() + (b.first + b.count) / 6)) return true;
+    for (uint32_t m : moved) {
+        float x0 = v[m].x, y0 = v[m].y, x1 = v[m + 5].x, y1 = v[m + 5].y;
+        uint32_t const mine = order[m / 6];
+        for (Batch const& b : batches) {
+            uint32_t from = b.first / 6, to = (b.first + b.count) / 6;
+            if (m >= b.first && m < b.first + b.count) continue;
+            auto const at = uint32_t(std::lower_bound(order.begin() + from, order.begin() + to, mine) - order.begin());
+            if (b.first < m) from = at; else to = at;
+            for (uint32_t i = from * 6; i < to * 6; i += 6) {
+                float ax = v[i].x, ay = v[i].y, bx = ax, by = ay;
+                for (uint32_t k = i + 1; k < i + 6; ++k) {
+                    ax = std::min(ax, v[k].x); ay = std::min(ay, v[k].y);
+                    bx = std::max(bx, v[k].x); by = std::max(by, v[k].y);
+                }
+                if (!(ax >= x1 || bx <= x0 || ay >= y1 || by <= y0)) return true;
+            }
+        }
+    }
+    return false;
+}
+#endif
+
+// merge_batches put quads that do not overlap out of their drawn order; quads moved since may overlap now. So the
+// list goes back to the drawn order and is merged again where the quads are now: its rule holds as it stands. This is
+// the merge's whole cost inside a draw, so only a list whose order is broken (order_broken) goes through it.
+[[maybe_unused]] void merge_moved(std::vector<Vtx>& v, std::vector<Batch>& batches, std::vector<uint32_t> const& order) {
+    std::size_t const n = v.size() / 6;
+    if (order.size() != n) return;
+    struct At { uint32_t first; Batch const* b; };
+    std::vector<At> drawn(n, At {0, nullptr});
+    for (Batch const& b : batches)
+        for (uint32_t i = b.first; i < b.first + b.count; i += 6) drawn[order[i / 6]] = At {i, &b};
+    DrawList dl;
+    dl.v.reserve(v.size());
+    for (At const& a : drawn) {
+        if (dl.batches.empty() || dl.batches.back().tex != a.b->tex || dl.batches.back().filter != a.b->filter ||
+            dl.batches.back().blend != a.b->blend)
+            dl.batches.push_back(Batch {a.b->tex, a.b->filter, a.b->blend, uint32_t(dl.v.size()), 0});
+        dl.v.insert(dl.v.end(), v.begin() + a.first, v.begin() + a.first + 6);
+        dl.batches.back().count += 6;
+    }
+    merge_batches(dl);
+    v.swap(dl.v);
+    batches.swap(dl.batches);
+}
 }  // namespace
 
 void D3D8Backend::draw(std::vector<DrawList const*> const& lists, std::vector<std::uint64_t> const* keys) {
@@ -254,6 +564,7 @@ void D3D8Backend::draw(std::vector<DrawList const*> const& lists, std::vector<st
     // D3D8 samples pixel centres at integer coordinates: shift by half a pixel so texel (u, v)
     // lands exactly on pixel (x, y) and 1:1 art stays crisp.
     static std::vector<Vtx> buf;
+    static std::vector<Batch> buf_batches;
     GreySave grey;
     bool grey_now = false;
     last_failed = false;
@@ -295,24 +606,37 @@ void D3D8Backend::draw(std::vector<DrawList const*> const& lists, std::vector<st
         xf->used = true;
     }
     std::vector<Vtx>& out = xf ? xf->v : buf;
+    std::vector<Batch>& batches = xf ? xf->batches : buf_batches;
     if (fresh) {
         ++xform_builds;
         out.assign(dl.v.begin(), dl.v.end());
+        batches.assign(dl.batches.begin(), dl.batches.end());
         if (scale == 1.0f) {
             for (auto& p : out) { p.x -= 0.5f; p.y -= 0.5f; }
         } else {
-            for (auto& p : out) { p.x = p.x * scale - 0.5f; p.y = p.y * scale - 0.5f; }
+            static std::vector<uint32_t> moved;
+            scale_and_fit(out, batches, scale, moved);
+#ifndef NUI_FAULT_MERGE_FIT               // self-test: moved quads left in the order merged for their old places
+            if (order_broken(out, batches, dl.order, moved)) merge_moved(out, batches, dl.order);
+#endif
+#ifndef NUI_FAULT_SCALE_TIES              // self-test: texel ties left to the rasteriser: lines at fractional scales
+#ifndef NUI_FAULT_NUDGE_WHOLE             // self-test: whole scales moved too
+            if (scale != std::floor(scale))    // at a whole scale the art has no ties of its own: drawn as at scale 1
+#endif
+                nudge_texels(out, batches);
+#endif
+            for (auto& p : out) { p.x -= 0.5f; p.y -= 0.5f; }
         }
         // texels -> normalised, per batch (the list does not know texture sizes). A batch whose
         // texture is missing is skipped below and stays in texels; tex_gen changes when it arrives.
-        for (Batch const& b : dl.batches) {
+        for (Batch const& b : batches) {
             auto const it = tex.find(b.tex);
             if (it == tex.end() || !it->second.t) continue;
             float const iw = 1.0f / float(it->second.w), ih = 1.0f / float(it->second.h);
             for (uint32_t i = b.first; i < b.first + b.count; ++i) { out[i].u *= iw; out[i].v *= ih; }
         }
     }
-    for (Batch const& b : dl.batches) {
+    for (Batch const& b : batches) {
         auto const it = tex.find(b.tex);
         if (it == tex.end() || !it->second.t) continue;     // a texture not uploaded (yet): skip its quads
         dev->SetTexture(0, it->second.t);

@@ -26,12 +26,16 @@ bool ops_parse(char const* text, std::size_t n, std::vector<Cmd>& out, std::stri
 void ops_icons(std::vector<Cmd> const& cmds, std::set<int>& ids);
 // commands -> quads; an I command draws icon_handle(id) when the store says the item has an icon
 // (learned from the DATs the first time, or from have_icon: a module holds it in the shared cache)
-void ops_replay(Ui& ui, std::vector<Cmd> const& cmds, TextureStore* store,
-                bool (*have_icon)(int item_id, std::uint64_t install) = nullptr);
+// extents (or null): the box each command draws in, in the layer's own coordinates, for a layer that is
+// scrolled. Empty: filled in by this call. Filled: a command whose box is outside the list's clip is skipped,
+// which draws the very same quads. They hold for these commands, this ui.a and these ui.fonts only. Returns the
+// commands run (all of them when it fills extents in). On the Lua thread only (merge_batches).
+std::size_t ops_replay(Ui& ui, std::vector<Cmd> const& cmds, TextureStore* store,
+                bool (*have_icon)(int item_id, std::uint64_t install) = nullptr, std::vector<Rect>* extents = nullptr);
 // ops_replay = ops_draw, then merge_batches(ui.dl) (1.2.0). ops_draw alone leaves the batches in
 // command order (the tests compare it with the reference build)
-void ops_draw(Ui& ui, std::vector<Cmd> const& cmds, TextureStore* store,
-              bool (*have_icon)(int item_id, std::uint64_t install) = nullptr);
+std::size_t ops_draw(Ui& ui, std::vector<Cmd> const& cmds, TextureStore* store,
+              bool (*have_icon)(int item_id, std::uint64_t install) = nullptr, std::vector<Rect>* extents = nullptr);
 // parse + replay in one go (the offline renderer); count, or -1 with err
 int ops_text(Ui& ui, std::string const& text, std::string& err, TextureStore* store = nullptr);
 int ops_scene(Ui& ui, std::string const& path, std::string& err, TextureStore* store = nullptr);

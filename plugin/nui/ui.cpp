@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstring>
+#include <utility>
 
 namespace nui {
 
@@ -29,6 +30,12 @@ uint32_t lerp_col(uint32_t a, uint32_t b, float t) {
 
 void DrawList::quad(int tex, int filter, float x0, float y0, float x1, float y1, float u0, float v0, float u1,
                     float v1, uint32_t const c[4]) {
+    if (extent) {
+        Rect& e = *extent;
+        e.x0 = std::min(e.x0, x0); e.y0 = std::min(e.y0, y0);
+        e.x1 = std::max(e.x1, x1); e.y1 = std::max(e.y1, y1);
+        if (!(x0 <= x1 && y0 <= y1)) e = Rect {-1e9f, -1e9f, 1e9f, 1e9f};      // a NaN has no box: anywhere
+    }
     x0 += ox; x1 += ox; y0 += oy; y1 += oy;
     Rect const& r = clip.back();
     float const cx0 = std::max(x0, r.x0), cy0 = std::max(y0, r.y0);
@@ -84,8 +91,9 @@ void DrawList::quad(int tex, int filter, float x0, float y0, float x1, float y1,
 // A quad joins the last batch of its state if no batch after that one holds a quad it overlaps, else
 // it opens a new batch at the end (the greedy rule of the phase-1 prototype; never more batches than
 // before). Quads are kept in chunks of kChunk with a box per chunk and per batch, so the overlap scan
-// skips whole batches and chunks. Runs on the thread that builds the layer, never in a draw. A list
-// with a NaN coordinate (no box) is left in its order.
+// skips whole batches and chunks. Runs on the thread that builds the layer; in a draw only for a list
+// whose quads the backend moved across others at a fractional scale (order_broken), which is why
+// DrawList::order keeps the drawn order. A list with a NaN coordinate (no box) is left in its order.
 namespace {
 constexpr int kChunk = 16;
 struct Box { float x0, y0, x1, y1; };
@@ -114,7 +122,20 @@ inline bool same_state(int tex, int filter, int blend, MBatch const& m) {
 }
 }  // namespace
 
-int merge_batches(DrawList& dl) {
+namespace {
+// The working memory of the last merge on the Lua thread, used again because fresh pages cost more than the merge.
+constexpr std::size_t kKeepQuads = 4096;     // more than this many quads' worth is given back at once
+std::vector<Chunk> g_kept_ch;
+std::vector<Vtx> g_kept_nv;
+struct GiveBack {
+    std::size_t n;
+    ~GiveBack() {
+        if (n > kKeepQuads) { std::vector<Chunk>().swap(g_kept_ch); std::vector<Vtx>().swap(g_kept_nv); }
+    }
+};
+}  // namespace
+
+int merge_batches(DrawList& dl, bool lua_thread) {
     std::size_t const nb = dl.batches.size();
     if (nb < 2) return int(nb);
     // only a list made of whole quads in order (what DrawList::quad makes) is reordered
@@ -125,7 +146,21 @@ int merge_batches(DrawList& dl) {
     }
     if (at != dl.v.size()) return int(nb);
     std::size_t const nq = dl.v.size() / 6;
-    std::vector<Chunk> ch;
+#ifndef NUI_FAULT_MERGE_ORDER_SHORT       // self-test: quads drawn since an earlier merge have no place (read past the end)
+    if (dl.order.size() > nq) dl.order.clear();                   // not this list's
+    if (!dl.order.empty())
+        for (std::size_t i = dl.order.size(); i < nq; ++i) dl.order.push_back(uint32_t(i));      // after all of that merge's
+#endif
+#ifdef NUI_FAULT_MERGE_SHARED             // self-test: the render thread's merge in the Lua thread's memory
+    lua_thread = true;
+#endif
+    std::vector<Chunk> own_ch;
+    std::vector<Vtx> own_nv;
+    std::vector<Chunk>& ch = lua_thread ? g_kept_ch : own_ch;
+    std::vector<Vtx>& nv = lua_thread ? g_kept_nv : own_nv;
+    GiveBack const give_back {lua_thread ? nq : 0};
+    ch.clear();
+    nv.clear();
     ch.reserve(nq / kChunk + nb + 1);
     std::vector<MBatch> mb;
     mb.reserve(nb);
@@ -189,10 +224,12 @@ int merge_batches(DrawList& dl) {
                     if (ch[std::size_t(c)].q[e] != want++) { same = false; break; }
         if (same) return int(nb);
     }
-    std::vector<Vtx> nv;
     nv.reserve(dl.v.size());                  // insert, not resize: no zero fill
     std::vector<Batch> out;
     out.reserve(mb.size());
+    std::vector<uint32_t> const was = std::move(dl.order);        // merged before: places in the first order
+    dl.order.clear();
+    dl.order.reserve(nq);
     for (MBatch const& m : mb) {
         Batch nb2 {m.tex, m.filter, m.blend, uint32_t(nv.size()), 0};
         for (int c = m.first; c >= 0; c = ch[std::size_t(c)].next) {
@@ -200,12 +237,13 @@ int merge_batches(DrawList& dl) {
             for (int e = 0; e < k.n; ++e) {
                 Vtx const* const q = v + std::size_t(k.q[e]) * 6;
                 nv.insert(nv.end(), q, q + 6);
+                dl.order.push_back(was.empty() ? uint32_t(k.q[e]) : was[std::size_t(k.q[e])]);
             }
         }
         nb2.count = uint32_t(nv.size()) - nb2.first;
         out.push_back(nb2);
     }
-    dl.v.swap(nv);
+    std::memcpy(dl.v.data(), nv.data(), nv.size() * sizeof(Vtx));      // not swapped: a small list never gets a big one's memory
     dl.batches.swap(out);
     return int(dl.batches.size());
 }

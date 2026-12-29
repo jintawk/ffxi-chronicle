@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 
 #define STBI_ONLY_PNG
 #define STBI_ONLY_JPEG
@@ -258,7 +259,9 @@ void TextureStore::clear() {
 #ifdef NUI_FAULT_HANDLES_RESTART          // self-test: handles start again at 2 after stop() (before 1.2.6)
     next = 2;
 #endif
-    dat.close();
+#ifndef NUI_FAULT_ICON_DAT_STICKY         // self-test: one failed open counts until the module goes
+    sized.clear();                        // the icon DATs' sizes are asked for again
+#endif
 }
 
 bool TextureStore::prepare(std::string const& path, int max_w, int max_h, Picture& out, std::string& err,
@@ -316,26 +319,50 @@ bool TextureStore::free(int handle) {
     return handle >= 2 && pics.erase(handle) > 0;
 }
 
+#ifdef NUI_TEST_CLOCK
+extern "C" int __cdecl nui_test_throw(int site);
+#endif
+bool TextureStore::icon_in_dat(int item_id, bool* unsure) {
+    if (unsure) *unsure = false;
+    int const di = item_id > 0 && item_id <= 65535 && !ffxi.empty() ? icon_dat(item_id) : -1;
+    if (di < 0) return false;
+    if (sized != ffxi) {
+        sized = ffxi;
+        std::fill(std::begin(dat_size), std::end(dat_size), 0LL);
+        std::fill(std::begin(dat_failed), std::end(dat_failed), 0u);
+    }
+    IconDat const& d = kIconDats[di];
+    std::uint32_t const now = std::uint32_t(NUICACHE_NOW());
+    if (dat_size[di] == 0 && (!dat_failed[di] || now - dat_failed[di] >= kDatRetryMs)) {
+        dat_failed[di] = now ? now : 1;
+        HANDLE f = static_cast<HANDLE>(file_open(ffxi + d.path));
+#ifdef NUI_TEST_CLOCK                     // test_render "ir": this open fails
+        if (f != INVALID_HANDLE_VALUE && nui_test_throw(21)) { CloseHandle(f); f = INVALID_HANDLE_VALUE; }
+#endif
+        if (f != INVALID_HANDLE_VALUE) {
+            LARGE_INTEGER n;
+            if (GetFileSizeEx(f, &n)) dat_size[di] = n.QuadPart > 0 ? n.QuadPart : -1;
+            CloseHandle(f);
+        }
+#ifdef NUI_FAULT_ICON_DAT_STICKY
+        if (dat_size[di] == 0) dat_size[di] = -1;
+#endif
+    }
+    if (dat_size[di] == 0) {              // not known: neither yes nor no
+        if (unsure) *unsure = true;
+        return false;
+    }
+    return icon_offset(item_id, d) + 0x800 <= dat_size[di];
+}
+
 bool TextureStore::icon_exists(int item_id, bool (*have_it)(int, std::uint64_t)) {
     if (item_id <= 0 || item_id > 65535 || ffxi.empty()) return false;
     auto it = icons.find(item_id);
     if (it != icons.end()) return it->second.exists;
-    Icon& ic = icons[item_id];
-    if (have_it && have_it(item_id, install)) {
-        ic.exists = true;
-        return true;
-    }
-    uint32_t px[kIconCell * kIconCell];
-    ic.exists = item_icon(ffxi, item_id, px);
-    if (ic.exists) ic.px.assign(px, px + kIconCell * kIconCell);
-    return ic.exists;
-}
-
-bool TextureStore::cut_icon(int item_id, std::vector<uint32_t>& px) {
-    uint32_t cell[kIconCell * kIconCell];
-    if (ffxi.empty() || !dat.read(ffxi, item_id, cell)) return false;
-    px.assign(cell, cell + kIconCell * kIconCell);
-    return true;
+    bool unsure = false;
+    bool const exists = icon_in_dat(item_id, &unsure) || (have_it && have_it(item_id, install));
+    if (exists || !unsure) icons[item_id].exists = exists;
+    return exists;
 }
 
 bool TextureStore::picture_pixels(int handle, std::vector<uint32_t>& px, int& w, int& h) {

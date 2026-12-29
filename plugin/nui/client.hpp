@@ -35,6 +35,19 @@ bool file_read(std::string const& path, std::vector<unsigned char>& out, std::ui
 // `n` bytes at `off`. False when the file cannot be opened or holds fewer.
 bool file_read_at(std::string const& path, std::uint64_t off, void* dst, std::size_t n);
 
+// One file kept open for reads at any offset: a few pieces of a DAT without the rest of it.
+struct FileAt {
+    explicit FileAt(std::string const& path);
+    ~FileAt();
+    FileAt(FileAt const&) = delete;
+    FileAt& operator=(FileAt const&) = delete;
+    bool open = false;
+    std::uint64_t size = 0;
+    bool read(std::uint64_t off, void* dst, std::size_t n) const;     // false when the file holds fewer
+private:
+    void* h;
+};
+
 std::uintptr_t ffxi_base();
 
 struct Section {

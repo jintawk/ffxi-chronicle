@@ -81,6 +81,26 @@ bool file_read_at(std::string const& path, std::uint64_t off, void* dst, std::si
     return ok;
 }
 
+FileAt::FileAt(std::string const& path) : h(file_open(path)) {
+    LARGE_INTEGER n {};
+    if (h == INVALID_HANDLE_VALUE || !GetFileSizeEx(static_cast<HANDLE>(h), &n) || n.QuadPart < 0) return;
+    size = std::uint64_t(n.QuadPart);
+    open = true;
+}
+
+FileAt::~FileAt() {
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(static_cast<HANDLE>(h));
+}
+
+bool FileAt::read(std::uint64_t off, void* dst, std::size_t n) const {
+    if (!open || off > size || n > size - off) return false;
+    OVERLAPPED ov {};
+    ov.Offset = DWORD(off & 0xFFFFFFFFu);
+    ov.OffsetHigh = DWORD(off >> 32);
+    DWORD got = 0;
+    return ReadFile(static_cast<HANDLE>(h), dst, DWORD(n), &got, &ov) != 0 && got == n;
+}
+
 bool find_ffxi_dir(std::string& out) {
     HMODULE m = GetModuleHandleA("FFXiMain.dll");
     if (!m) return false;

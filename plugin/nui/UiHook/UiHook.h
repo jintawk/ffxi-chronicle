@@ -56,6 +56,15 @@
 //     module takes it on register; on unregister it passes to the highest-revision survivor (ties: the
 //     lowest slot), or to nobody. A dispatcher of any revision calls every live, enabled client's
 //     draw with the frozen signature below; that is the whole compatibility contract.
+//   * Draw order. A revision 1 dispatcher draws by slot and ignores UiClient::order. From revision 2 on,
+//     the driver draws the live, enabled clients by `order`, a signed number: the lowest first (so
+//     underneath), equal orders by slot. With every order 0 that is revision 1's order. The orders are
+//     read once, at the start of each frame: a client's order may change while it runs (by the client or
+//     by another module, one aligned store), and a change made during a frame counts from the next one. A
+//     client disabled or gone during the frame, before its turn, is not drawn. Every later revision keeps
+//     this meaning, so the picture does not depend on which of them drives.
+//   * Revision 2 is not ours: a third-party build (Nexus) released it with the rule above. No nui
+//     release carries the number 2. Revision 3 is nui's, with the same rule and nothing added to the layout.
 //   * Joining needs only hook_installed: a module whose own signature check fails (an older module
 //     after a client update that only a newer module knows) joins once any module has patched. A host
 //     retries uihook_join on a slow timer (UIHOOK_RETRY_MS) while it returns UIHOOK_JOIN_RETRY.
@@ -84,7 +93,7 @@
 
 #define UIHOOK_ABI_VERSION 2u              // never changes again
 #ifndef UIHOOK_REV
-#define UIHOOK_REV 1                       // this file's revision within ABI 2 (tests override it)
+#define UIHOOK_REV 3                       // this file's revision within ABI 2 (tests override it)
 #endif
 #define UIHOOK_MAX_CLIENTS 32
 #define UIHOOK_MAP_BYTES 4096u
@@ -127,7 +136,7 @@ struct UiClient {
     void* user;
 #ifndef UIHOOK_FAULT_LAYOUT_SWAP
     unsigned long rev;               // UIHOOK_REV the module was built with
-    long order;                      // draw order hint, 0 = by slot (rev 1 dispatchers ignore it)
+    long order;                      // draw order: lowest first, ties by slot (rev 1 dispatchers ignore it)
 #else
     long order;
     unsigned long rev;
@@ -508,21 +517,87 @@ inline void reclaim_dead(UiBus* bus, int i) {
     reg_unlock(bus);
 }
 
+// The slots of the live, enabled clients in draw order (the rules block: lowest `order` first, ties by
+// slot); returns how many. An insertion sort of at most 32 entries on the stack: no lock, no allocation.
+// who[slot]: the client that has the slot now. Another may take a slot freed during the frame; it is not drawn
+// until the next one.
+struct Occupant { LONG nonce; uihook_draw_fn draw; void* user; };
+inline int draw_order(UiBus const* bus, int* turn, Occupant* who) {
+    long key[UIHOOK_MAX_CLIENTS];
+    int n = 0;
+    for (int slot = 0; slot < UIHOOK_MAX_CLIENTS; ++slot) {
+        UiClient const& c = bus->clients[slot];
+        if (c.occupied != 2 || !c.enabled) continue;
+        who[slot] = Occupant {c.nonce, c.draw, c.user};
+        long order = *static_cast<long const volatile*>(&c.order);     // once: another thread may write it
+#ifdef UIHOOK_FAULT_ORDER_IGNORED
+        order = 0;
+#elif defined(UIHOOK_FAULT_ORDER_AT_REGISTER)
+        static LONG nonces[UIHOOK_MAX_CLIENTS];
+        static long first[UIHOOK_MAX_CLIENTS];
+        if (nonces[slot] != c.nonce) { nonces[slot] = c.nonce; first[slot] = order; }
+        order = first[slot];
+#endif
+        auto const after = [](long a, long b) {      // is a drawn after b?
+#ifdef UIHOOK_FAULT_ORDER_DESCENDING
+            return a < b;
+#elif defined(UIHOOK_FAULT_ORDER_TIES)
+            return a >= b;
+#elif defined(UIHOOK_FAULT_ORDER_SUBTRACTS)
+            return static_cast<long>(static_cast<unsigned long>(a) - static_cast<unsigned long>(b)) > 0;
+#else
+            return a > b;
+#endif
+        };
+        int at = n++;
+        for (; at > 0 && after(key[at - 1], order); --at) {
+            key[at] = key[at - 1];
+            turn[at] = turn[at - 1];
+        }
+        key[at] = order;
+        turn[at] = slot;
+    }
+    return n;
+}
+
+// Counts the frame in and out of UiBus::in_flight. A client must return from its draw: one unwound through here by
+// something above that catches it leaves the count raised, unless the unwinder runs this destructor (a MinGW build's
+// does not for a longjmp or another module's exception), and every later unregister then waits its full time.
+struct InFlight {
+    volatile LONG* const count;
+    explicit InFlight(volatile LONG* c) : count(c) { InterlockedIncrement(c); }
+    ~InFlight() { InterlockedDecrement(count); }
+    InFlight(InFlight const&) = delete;
+    InFlight& operator=(InFlight const&) = delete;
+};
+
 // The dispatcher: one copy per module. Entered from the thunk on the render thread.
 inline void UIHOOK_ALIGN_STACK __cdecl dispatch(void* renderer) {
     UiBus* bus = cached_bus();
     if (!bus) return;
-    InterlockedIncrement(&bus->in_flight);
+    InFlight const counted(&bus->in_flight);
     InterlockedIncrement(&bus->dispatches);
     last_dispatch_tid() = GetCurrentThreadId();
     void* device = nullptr;
     std::uintptr_t const at = reinterpret_cast<std::uintptr_t>(renderer) + 0x0C;
     if (renderer && span_readable(at, 4)) std::memcpy(&device, reinterpret_cast<void const*>(at), 4);
-    for (int i = 0; i < UIHOOK_MAX_CLIENTS; ++i) {
+#ifdef UIHOOK_TEST_DISPATCH
+    UIHOOK_TEST_DISPATCH(bus, renderer, device);     // a test module with another revision's rule
+#else
+    int turn[UIHOOK_MAX_CLIENTS];                    // the slots to draw, first to last
+    Occupant who[UIHOOK_MAX_CLIENTS];
+    int const n = draw_order(bus, turn, who);
+    for (int k = 0; k < n; ++k) {
+        int const i = turn[k];
         UiClient& c = bus->clients[i];
-        if (c.occupied != 2 || !c.enabled) continue;
+#ifndef UIHOOK_FAULT_NO_RECHECK
+        if (c.occupied != 2 || !c.enabled) continue;     // left or disabled since the frame began
+#endif
         uihook_draw_fn const draw = c.draw;
         if (!draw) continue;
+#ifndef UIHOOK_FAULT_NO_IDENTITY
+        if (c.nonce != who[i].nonce || draw != who[i].draw || c.user != who[i].user) continue;   // another has the slot
+#endif
 #ifdef UIHOOK_FAULT_SKIP_FOREIGN
         if (c.dispatch != &dispatch) continue;
 #endif
@@ -531,7 +606,7 @@ inline void UIHOOK_ALIGN_STACK __cdecl dispatch(void* renderer) {
 #endif
         draw(c.user, renderer, device);      // each client restores the device state it changes
     }
-    InterlockedDecrement(&bus->in_flight);
+#endif
 }
 
 inline HMODULE self_module() {
@@ -689,9 +764,9 @@ inline bool uihook_ensure_hook(UiBus* bus, bool simulate_missing = false, char c
 }
 
 // A slot index, or -1 (not hooked yet, or full). `name` (up to 15 chars) is for status only;
-// `order` is a draw order hint for later revisions (rev 1 draws by slot). The frame goes to this
-// module when nobody drives it, when this module's revision is higher than the driver's, or when the
-// driver's dispatcher is no longer mapped.
+// `order` is where it draws among the others (the rules block; uihook_set_order changes it). The frame
+// goes to this module when nobody drives it, when this module's revision is higher than the driver's, or
+// when the driver's dispatcher is no longer mapped.
 inline int uihook_register(UiBus* bus, uihook_draw_fn draw, void* user, char const* name = nullptr, long order = 0) {
     using namespace uihook_detail;
     if (!bus || !draw || !bus->dispatch_ptr || !InterlockedCompareExchange(&bus->hook_installed, 0, 0)) return -1;
@@ -797,6 +872,17 @@ inline int uihook_join(UiBus* bus, uihook_draw_fn draw, void* user, char const* 
 inline void uihook_set_enabled(UiBus* bus, int slot, bool enabled) {
     if (!bus || slot < 0 || slot >= UIHOOK_MAX_CLIENTS) return;
     InterlockedExchange(&bus->clients[slot].enabled, enabled ? 1 : 0);
+}
+
+// Change the draw order of a slot this module registered (any other slot is left alone); it counts from
+// the next frame. No lock: one aligned store into a record only this module can free while it is loaded.
+inline void uihook_set_order(UiBus* bus, int slot, long order) {
+    if (!bus || slot < 0 || slot >= UIHOOK_MAX_CLIENTS) return;
+    UiClient& c = bus->clients[slot];
+#ifndef UIHOOK_FAULT_ORDER_ANY_SLOT
+    if (c.dispatch != &uihook_detail::dispatch) return;
+#endif
+    InterlockedExchange(&c.order, order);
 }
 
 inline int uihook_active_clients(UiBus const* bus) {
