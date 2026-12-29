@@ -298,63 +298,35 @@ do
 end
 
 ---------------------------------------------------------------------------------------------------------------------------
--- Available, missions
+-- Missions have no Available: a line is taken one at a time, and which Campaign Ops are on offer is never sent
 do
-    local env, app, data = load({settings = {filter_mode = AVAILABLE}})
-    local all = data.get_area_status('mission', 'rov').items
-    local a, b, c = all[1], all[2], all[3]
-    for _, it in ipairs(all) do env.set('mission', 'rov', it.id, 'not_started') end
-    local function ids() local o = {} for _, it in ipairs((app:list_items('mission', 'rov'))) do o[#o + 1] = it.id end return table.concat(o, ' ') end
-    check('AV-10: nothing done: the first', ids() == tostring(a.id), ids())
-    env.set('mission', 'rov', a.id, 'active')
-    check('AV-10: the current one, not the one after it', ids() == tostring(a.id), ids())
-    env.set('mission', 'rov', a.id, 'completed')
-    env.set('mission', 'rov', b.id, 'active')
-    check('AV-10: one done: the second, now current', ids() == tostring(b.id), ids())
-    env.set('mission', 'rov', b.id, 'completed')
-    check('AV-10: two done, none current: the third', ids() == tostring(c.id), ids())
-    for _, it in ipairs(all) do env.set('mission', 'rov', it.id, 'completed') end
-    check('AV-10: all done: none', ids() == '', ids())
-    -- a current mission is available whatever comes before it
-    env.set('mission', 'rov', a.id, 'not_started')
-    env.set('mission', 'rov', c.id, 'active')
-    check('AV-11: current, with an earlier one not done', ids() == a.id .. ' ' .. c.id, ids())
-    -- two missions of one name: the one after the second waits for the second
-    env.clear()
-    env.set('mission', 'rov', 'Pretender to the Throne', 'not_started')
-    env.set('mission', 'rov', 130, 'completed')
-    env.set('mission', 'rov', 232, 'not_started')
-    check('AV-12: the first of the name is not the one before', not listed(app, 'mission', 'rov', 'Pretender to the Throne'))
-    env.set('mission', 'rov', 232, 'completed')
-    check('AV-12: the second is', listed(app, 'mission', 'rov', 'Pretender to the Throne'))
-    -- a mission without data of its own takes the chain its page takes: the game's order
-    local real = data.get_mission_data
-    data.get_mission_data = function() return nil end
-    app.prev_cache = {}
-    env.clear()
-    for _, it in ipairs(all) do env.set('mission', 'rov', it.id, 'not_started') end
-    check("AV-13: no data: the game's order", ids() == tostring(a.id), ids())
-    data.get_mission_data = real
-end
-
----------------------------------------------------------------------------------------------------------------------------
--- Available, the nations' missions: only the player's own nation's
-do
-    local env, app, data = load({settings = {filter_mode = AVAILABLE}})
-    local NATIONS = {[0] = 'sandoria', [1] = 'bastok', [2] = 'windurst'}
-    local function count(area) return #app:list_items('mission', area) end
-    for n = 0, 2 do
-        env.packets({{Type = 0xFFFF, Nation = n, ['Current Nation Mission'] = 0}})
-        for i = 0, 2 do
-            check(('AV-14: of %s, the list of %s'):format(NATIONS[n], NATIONS[i]), (count(NATIONS[i]) > 0) == (i == n), count(NATIONS[i]))
-        end
-        check('AV-14: other lists as before', count('rov') > 0 and count('campaign') > 0 and #app:list_items('quest', 'windurst') > 0)
+    local env, app, data = load({settings = {filter_mode = AVAILABLE, show_uncompletable = true}})
+    for _, area in ipairs({'rov', 'campaign', 'sandoria'}) do
+        local all = #data.get_area_status('mission', area).items
+        check('AV-10: a saved Available is All on the missions of ' .. area, app:filter('mission') == ALL and
+            #app:list_items('mission', area) == all, #app:list_items('mission', area) .. ' of ' .. all)
     end
+    check('AV-10: and still Available on quests', app:filter('quest') == AVAILABLE and app.settings.filter_mode == AVAILABLE)
+    env.cmd('show')
+    app:area_list('mission', 'campaign')
+    env.frame()
+    check('AV-11: the button says All', env.N.layers[1].text:match('Show: (%a+)') == 'All', env.N.layers[1].text:match('Show: [^\n]*'))
+    local function walk(n)
+        local o = {}
+        for i = 1, n do
+            click(env, 'filter')
+            o[i] = app.settings.filter_mode
+        end
+        return table.concat(o, ' ')
+    end
+    check('AV-12: the button never stops on Available', walk(6) == '2 3 4 5 1 2', walk(0))
+    app.settings.show_uncompletable = false
     app.settings.filter_mode = ALL
-    check('AV-14: All still has them', count('sandoria') > 0)
-    app.settings.filter_mode = AVAILABLE
-    env.packets({{Type = 0xFFFF}})
-    for i = 0, 2 do check('AV-15: nation not known: ' .. NATIONS[i], count(NATIONS[i]) > 0) end
+    check('AV-12: nor with uncompletable hidden', walk(5) == '2 3 4 1 2')
+    app.settings.filter_mode = ALL
+    check('AV-13: next on quests is Available', app:next_filter('quest') == AVAILABLE and app:next_filter('mission') == COMPLETED)
+    app.settings.filter_mode = UNCOMPLETED
+    check('AV-13: from Uncompleted, uncompletable hidden', app:next_filter('quest') == ALL and app:next_filter('mission') == ALL)
 end
 
 ---------------------------------------------------------------------------------------------------------------------------
@@ -442,12 +414,15 @@ do
 
     env.cmd('show')
     for _, it in ipairs(data.get_area_status('mission', 'rov').items) do env.set('mission', 'rov', it.id, 'completed') end
-    for _, f in ipairs({ACTIVE, AVAILABLE}) do
-        app.settings.filter_mode = f
-        app:area_list('mission', 'rov')
-        env.frame()
-        check('LIST-2: nothing to show, filter ' .. f, env.N.layers[2].text:find('No matching missions', 1, true) ~= nil)
-    end
+    app.settings.filter_mode = ACTIVE
+    app:area_list('mission', 'rov')
+    env.frame()
+    check('LIST-2: nothing to show, missions', env.N.layers[2].text:find('No matching missions', 1, true) ~= nil)
+    for _, it in ipairs(data.get_area_status('quest', 'jeuno').items) do env.set('quest', 'jeuno', it.id, 'completed') end
+    app.settings.filter_mode = AVAILABLE
+    app:area_list('quest', 'jeuno')
+    env.frame()
+    check('LIST-2: nothing to show, quests', env.N.layers[2].text:find('No matching quests', 1, true) ~= nil)
 
     app.settings.filter_mode, app.settings.sort_mode = AVAILABLE, 1
     local lf, reads = loadfile, 0

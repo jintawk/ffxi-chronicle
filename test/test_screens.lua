@@ -159,9 +159,7 @@ check('sorted by status', app.settings.sort_mode == 3 and ok and st[1].status ==
 click(x, y) click(x, y)
 check('sort cycles back to Default', app.settings.sort_mode == 1)
 x, y = chrome_hit('filter')
-click(x, y)
-check('Show: Available', app.settings.filter_mode == 6)
-click(x, y)
+click(x, y)                 -- a mission list goes from All to Completed: Available is for quests
 local done = app:list_items('mission', 'cop')
 ok = #done > 0
 for _, it in ipairs(done) do if it.status ~= 'completed' and it.status ~= 'repeat' then ok = false end end

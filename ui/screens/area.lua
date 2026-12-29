@@ -39,7 +39,7 @@ function S.chrome(b, ctx)
     y = y + 18
     -- toolbar: search on the left, Show and Sort on the right
     local sort = app.settings.sort_mode or 1
-    local show_s = 'Show: ' .. App.FILTERS[app:filter()]
+    local show_s = 'Show: ' .. App.FILTERS[app:filter(p.cat)]
     local sort_s = 'Sort: ' .. App.SORTS[sort]
     local show_w, sort_w = kit.button_w(show_s, 8), kit.button_w(sort_s, 8)
     local sx = x1 - show_w
@@ -102,7 +102,7 @@ function S.click(hit, ctx, app)
     if common.click(hit, ctx, app) then return end
     local p = app.view.params
     if hit.id == 'filter' then
-        app.settings.filter_mode = app:next_filter()
+        app.settings.filter_mode = app:next_filter(p.cat)
         app.save()
         ctx.win:scroll_to(0)
         ctx.win:invalidate('all')

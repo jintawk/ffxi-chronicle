@@ -248,20 +248,30 @@ function App:adjusted(s)
     return s.completed, total
 end
 
--- the Show choice in force (a number of App.FILTERS): All for a saved one this list does not offer
-function App:filter()
+-- Does a list of this kind offer the choice: Uncompletable only while those entries are shown, Available only for quests. A
+-- mission line is taken one at a time, so its "available" is the current mission, which the list marks already; and which
+-- Campaign Ops are on offer changes with the week, which the client is never told.
+function App:offers(f, cat)
+    if f == 5 then return self:show_uc() end
+    if f == 6 then return cat ~= 'mission' end
+    return App.FILTERS[f] ~= nil
+end
+
+-- the Show choice in force on a list of cat (a number of App.FILTERS): All for a saved one this list does not offer
+function App:filter(cat)
     local f = self.settings.filter_mode or 1
-    if not App.FILTERS[f] or (f == 5 and not self:show_uc()) then return 1 end
-    return f
+    return self:offers(f, cat) and f or 1
 end
 
 -- the choice after it, as the Show button is clicked
-function App:next_filter()
-    local f, order = self:filter(), App.FILTER_ORDER
+function App:next_filter(cat)
+    local f, order = self:filter(cat), App.FILTER_ORDER
     for i, n in ipairs(order) do
         if n == f then
-            local nx = order[i % #order + 1]
-            return nx == 5 and not self:show_uc() and 1 or nx
+            for k = 1, #order do
+                local nx = order[(i + k - 1) % #order + 1]
+                if self:offers(nx, cat) then return nx end
+            end
         end
     end
 end
@@ -286,13 +296,10 @@ function App:previous_of(cat, area, it)
     return out
 end
 
--- Can this entry be taken up now, as far as Chronicle can tell: the current mission, or an entry not started with the ones before
--- it done. Only what is known holds it back: a previous entry with no status (its area has not arrived) counts as done. Fame, level
+-- Can this quest be taken up now, as far as Chronicle can tell: not started, with the entries before it (quests or missions) done.
+-- Only what is known holds it back: a previous entry with no status (its area has not arrived) counts as done. Fame, level
 -- and job are not looked at: the client is never sent the fame. status_of(cat, area) -> id -> status, empty without data.
--- Another nation's missions cannot be taken up at all.
 function App:available(cat, area, it, status_of)
-    if cat == 'mission' and self.data.other_nation(area) then return false end
-    if cat == 'mission' and it.status == 'active' then return true end
     if it.status ~= 'not_started' then return false end
     local prev = self:previous_of(cat, area, it)
     local any = App.ANY_PREVIOUS[cat .. '|' .. area]
@@ -327,7 +334,7 @@ function App:list_items(cat, area)
         items = out
     end
     if not self:show_uc() then keep(function(it) return it.status ~= 'uncompletable' end) end
-    local f = self:filter()
+    local f = self:filter(cat)
     if f == 2 then keep(function(it) return it.status == 'completed' or it.status == 'repeat' end)
     elseif f == 3 then keep(function(it) return it.status == 'active' end)
     elseif f == 4 then keep(function(it) return it.status ~= 'completed' and it.status ~= 'repeat' and it.status ~= 'uncompletable' end)
