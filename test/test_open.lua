@@ -232,11 +232,13 @@ do
     env.open('quest', 'sandoria', '84')
     check('OPEN-12: no data yet: the quest opens', on_guide(app, 'quest', 'sandoria', 84, 'The Crimson Trial') and visible(env)
         and #env.lines == 0, where(app))
-    local text = env.N.layers[2].text
+    -- a picture is loaded again when the page is opened again, so its quad names another texture: every other byte is compared
+    local function drawn() return (env.N.layers[2].text:gsub('\nQ\t%d+\t', '\nQ\t#\t')) end
+    local text = drawn()
     app:area_list('quest', 'sandoria')
     app:go('guide', {cat = 'quest', area = 'sandoria', name = 'The Crimson Trial', id = 84}, 0)
     env.frame()
-    check('OPEN-12: the same page a list row opens', env.N.layers[2].text == text)
+    check('OPEN-12: the same page a list row opens', drawn() == text)
     env.open('mission', 'rov', '110')
     check('OPEN-12: no data yet: the mission opens', on_guide(app, 'mission', 'rov', 110, 'Resonance') and #env.lines == 0, where(app))
     local oid = app.roe.index().cats[1].subs[1].o[1]
