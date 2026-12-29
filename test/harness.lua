@@ -44,7 +44,7 @@ function H.fake_native(opts)
     opts = opts or {}
     local N = {layers = {}, pos = {}, sent = {}, textures = {}, next_tex = 2, started = false, wt = 6, opts = opts,
                starts = 0, wintypes = 0, statuses = 0}
-    local need = {W = 7, T = 5, H = 6, R = 6, Q = 12, I = 6, G = 7, C = 5, c = 1}
+    local need = {W = 7, T = 5, H = 6, R = 6, Q = 12, I = 6, G = 7, C = 5, c = 1, F = 7}
     function N.version() return '2.1.1' end
     -- opts.fail: start() fails with that message (and opts.retry_ms: retry after that many ms, as while the hook is missing)
     function N.start()
@@ -65,7 +65,51 @@ function H.fake_native(opts)
                 -- the asset log the DLL reports; a piece that could not be read says 'missing' in it
                 assets = opts.assets}
     end
-    function N.screen() return true end
+    N.view_f = 1
+    -- system fonts (nui 1.4). opts.fonts: the fonts this PC "has" (test/fonts.lua F.fake; {} = none of them); nil: an older DLL,
+    -- without the functions. N.font_opens: every time a font is opened, also by a change of the scale, with the event it happened in
+    N.font_opens, N.fonts, N.font_dead = {}, {}, {}
+    local function opened(name) N.font_opens[#N.font_opens + 1] = {name = name, event = N.env and N.env.event or 'load'} end
+    function N.screen(w, h, auto, f)
+        if f ~= N.view_f then
+            N.view_f = f
+            for _, o in pairs(N.fonts) do opened(o.font.name) end
+        end
+        return true
+    end
+    if opts.fonts then
+        local function metrics_of(o)
+            local f = N.view_f
+            local adv = {}
+            for i = 1, 96 do adv[i] = math.floor(o.font.px15[i] * o.size / 15 * f + 0.5) / f end
+            local px = math.floor(o.size * f + 0.5)
+            return {adv = adv, ascent = (px - 1) / f, descent = 3 / f, height = (px + 2) / f, cap = 11, name = o.font.name, px = px}
+        end
+        function N.font(name, size)
+            if not N.started then return nil, 'font: start() first' end
+            local o = opts.fonts[name:lower()]
+            if not o then return nil, ("font '%s' is not installed (Windows would use 'Other')"):format(name) end
+            for h, have in pairs(N.fonts) do if have.font == o and have.size == size then return h, metrics_of(have) end end
+            opened(o.name)
+            local h = (N.next_font or 900) + 1
+            N.next_font = h
+            N.fonts[h] = {font = o, size = size}
+            return h, metrics_of(N.fonts[h])
+        end
+        function N.font_metrics(h)
+            if not N.fonts[h] then return nil, 'font_metrics: no such font' end
+            return metrics_of(N.fonts[h])
+        end
+        function N.font_free(h)
+            if not N.fonts[h] then return nil, 'font_free: no such font' end
+            N.fonts[h] = nil
+            -- text left in a layer under a freed font is not drawn: none may be
+            for id, l in pairs(N.layers) do
+                if ('\n' .. l.text):find('\nF\t' .. h .. '\t', 1, true) then N.font_dead[#N.font_dead + 1] = id end
+            end
+            return true
+        end
+    end
     function N.layer(id, z, text)
         if z == nil then N.layers[id] = nil return true end
         local n = 0
@@ -246,7 +290,7 @@ function H.load(opts)
     else
         local fake = H.fake_native(opts.fake or {})
         package.preload['_chronicle'] = function() return fake end
-        env.N = fake
+        env.N, fake.env = fake, env
         env.fake_opts = opts.fake or {}
     end
 
@@ -263,10 +307,13 @@ function H.load(opts)
         local r
         if name == 'login' then env.logged_in, env.player = true, (...)
         elseif name == 'logout' then env.logged_in, env.player = false, nil end
+        local outer = env.event
+        env.event = name                    -- the event being handled, for the fake DLL
         for _, fn in ipairs(env.events[name] or {}) do
             local x = fn(...)
             if x ~= nil then r = x end
         end
+        env.event = outer
         return r
     end
     function env.cmd(...) return env.fire('addon command', ...) end

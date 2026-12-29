@@ -46,6 +46,13 @@ do  -- the game's own font widths when the DLL and the install are here
         N.start([[C:\Program Files (x86)\PlayOnline\SquareEnix\FINAL FANTASY XI\]])
         ops.set_metrics(N.metrics())
     end
+    -- CR_TEXT=narrow:12 | wide:15 ...: the same checks with a system font's widths (test/fonts.lua)
+    local which, size = (os.getenv('CR_TEXT') or ''):match('^(%a+):(%d+)$')
+    if which then
+        local F = dofile('test/fonts.lua')
+        ops.set_metrics(F.metrics(F[which:upper()], tonumber(size), assert(ops.metrics(), 'CR_TEXT needs the DLL')))
+        print('  body text: ' .. which .. ' ' .. size)
+    end
 end
 
 local WIDTHS = {440, 520, 600, 700, 860, 1060}     -- content widths of 480 .. 1100 px windows

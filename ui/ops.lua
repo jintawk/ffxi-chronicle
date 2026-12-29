@@ -1,6 +1,7 @@
 --[[
     Chronicle: drawing commands for _chronicle.dll (plugin/nui/ops.cpp) and the game fonts'
-    metrics, so everything Lua lays out is measured with the widths the DLL draws with.
+    metrics, so everything Lua lays out is measured with the widths the DLL draws with. Body text is in the
+    game's font or a system font: whichever the metrics set last are of (core/font.lua).
 
         local ops = require('ui/ops')
         ops.set_metrics(native.metrics())
@@ -22,7 +23,8 @@
 
 local ops = {}
 
-local M = nil   -- {moji = {96}, title = {{w, h, top} x 95}}
+local M = nil   -- {moji = {96}, title = {{w, h, top} x 95}}; with a system font (core/font.lua) also system, face, its handle, and dy, from a
+                -- text's y to the top of its line there
 
 -- Built-in moji widths (the DLL's fallback table), used until set_metrics (tests, no game).
 local FALLBACK = {7, 7, 7, 10, 8, 13, 11, 5, 8, 8, 9, 9, 5, 8, 5, 7, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 5, 5,
@@ -313,6 +315,13 @@ function B:text(x, y, col, s)
     s = ascii(s)
     if s ~= '' then
         local o = self.o
+        local face = M and M.face
+        if face then
+            y = y + M.dy
+            o[#o + 1] = 'F\t' .. face .. '\t' .. (x % 1 == 0 and x or num(x)) .. '\t' .. (y % 1 == 0 and y or num(y)) .. '\t' .. hex(col)
+                .. '\t0\t' .. s
+            return
+        end
         o[#o + 1] = 'T\t' .. (x % 1 == 0 and x or num(x)) .. '\t' .. (y % 1 == 0 and y or num(y)) .. '\t' .. hex(col) .. '\t' .. s
     end
 end

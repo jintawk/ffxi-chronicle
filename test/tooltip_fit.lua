@@ -1,6 +1,6 @@
 --[[
     test/tooltip_fit.lua - does a tooltip's text fit the box drawn for it (rule 206)? Reads the commands of a builder the way the
-    DLL will: the last window (W) is the tooltip, every title (H) and text (T) after it is one row, the icon (I) sits beside the
+    DLL will: the last window (W) is the tooltip, every title (H) and text (T, or F in a system font) after it is one row, the icon (I) sits beside the
     rows it shares height with. Widths are ops' own, the ones the DLL draws with, so this is the box the reader sees.
 
         local fit = dofile('test/tooltip_fit.lua')
@@ -25,10 +25,13 @@ function fit.problems(commands, ops, window_w, window_h)
     for i = start + 1, #commands do
         local line = commands[i]
         local k = line:sub(1, 1)
-        if k ~= 'T' and k ~= 'H' and k ~= 'I' then break end        -- what the window draws after the tooltip (the grip)
+        if k ~= 'T' and k ~= 'F' and k ~= 'H' and k ~= 'I' then break end        -- what the window draws after the tooltip (the grip)
         if k == 'T' then
             local tx, ty, s = line:match('^T\t([%-%d%.]+)\t([%-%d%.]+)\t%x+\t(.*)$')
             rows[#rows + 1] = {x = tonumber(tx), y = tonumber(ty), s = s, w = ops.text_w(s), h = ROW_H}
+        elseif k == 'F' then                -- body text in a system font: its y is the top of that font's line
+            local tx, ty, s = line:match('^F\t%d+\t([%-%d%.]+)\t([%-%d%.]+)\t%x+\t%d+\t(.*)$')
+            rows[#rows + 1] = {x = tonumber(tx), y = tonumber(ty) - (ops.metrics().dy or 0), s = s, w = ops.text_w(s), h = ROW_H}
         elseif k == 'H' then
             local tx, ty, px, s = line:match('^H\t([%-%d%.]+)\t([%-%d%.]+)\t([%-%d%.]+)\t%x+\t(.*)$')
             px = tonumber(px)

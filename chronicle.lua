@@ -50,6 +50,7 @@ meta.set_root(HERE)
 local data = require('core/data')
 local wiki = require('core/wiki')
 local nui = require('core/nui')
+local font = require('core/font')
 local App = require('core/app')
 local places = require('core/places')
 local store = require('core/settings')
@@ -90,6 +91,8 @@ local defaults = {
     rt_auto = true,         -- scale by render target / screen width (Windower supersampling)
     sim_w = 2560, sim_h = 1440,
     wintype = 0,            -- 0 follows the game's Config, 1-8 pins a type
+    font = font.GAME,       -- the body text's font: the game's, or the name of one on this PC (core/font.lua)
+    text_size = font.DEFAULT,   -- its size, 12-15; the game's font has one size
     sort_mode = 1,
     filter_mode = 1,
     roe_sort_mode = 1,
@@ -181,6 +184,40 @@ end
 
 local win = nil
 
+-- The body text's font (core/font.lua). The settings say which; this follows them. due: they may have changed; step: the Settings
+-- row was clicked. Both are acted on in prerender (font_tick), because opening a font must not run in an input or packet handler.
+local fontc = {due = false, step = false, game = nil, rescale = nil}
+
+-- The metrics of the font in use, for the scale in use, and everything laid out with them again.
+local function font_measure()
+    local m, gone = font.metrics(nui.N, fontc.game), nil
+    if not m then                       -- the font went away under us: the game's
+        local _
+        _, gone = font.use(nui.N, font.GAME)
+        m = fontc.game
+    end
+    if m == ops.metrics() then return end
+    ops.set_metrics(m)
+    if not win then return font.free(nui.N, gone) end
+    if win.picture then win:close_picture() end     -- its caption is in the old font
+    win.keep_place = true
+    win:resend()
+    if gone then
+        win:flush()
+        font.free(nui.N, gone)
+    end
+end
+
+-- Draw in this font from now on. -> true, or nil and why, and then nothing has changed
+local function font_use(name, size)
+    local ok, old = font.use(nui.N, name, size)
+    if not ok then return nil, old end
+    font_measure()
+    win:flush()
+    font.free(nui.N, old)               -- after the flush: no layer names it any more
+    return true
+end
+
 local function apply_view()
     nui.view.mode = settings.scale_mode == 'sim' and 'sim' or (settings.scale_mode == 'ui' and 'ui' or 'one')
     nui.view.sim_w, nui.view.sim_h = settings.sim_w, settings.sim_h
@@ -188,6 +225,7 @@ local function apply_view()
     nui.view.size = settings.size or 1
     local _, why = nui.apply()
     if why then say(why) end
+    if font.on() then font_measure() end        -- its widths are whole pixels, so they change with the scale
 end
 
 local function save_place()
@@ -212,6 +250,7 @@ end
 -- for the new logical screen (the one saved there before is not loaded). mouse: the click that made the change, in Lua units of the
 -- old view, so the button stays under the cursor; without one the point is the window's top-left corner.
 local function rescale(mouse)
+    fontc.rescale = nil
     local f0 = nui.view.f
     apply_view()
     if not win then return end
@@ -221,6 +260,32 @@ local function rescale(mouse)
     win:set_screen_size(nui.screen())
     win:resend()
     save_place()
+end
+
+-- The same for a click, a key or the controller: with a system font the new scale opens it again, so it waits for prerender
+local function rescale_input(mouse)
+    if font.on() then fontc.rescale = {mouse = mouse} else rescale(mouse) end
+end
+
+-- prerender: what the settings and the Settings rows asked for
+local function font_tick()
+    if fontc.rescale then
+        rescale(fontc.rescale.mouse)
+        win:flush()
+    end
+    if not (fontc.due or fontc.step) then return end
+    local step = fontc.step
+    fontc.due, fontc.step = false, false
+    if not (fontc.game and font.supported(nui.N)) then return end
+    local size = font.size(settings.text_size)
+    local name = step and font.next(nui.N, size) or settings.font
+    local ok, why = font_use(name, size)
+    if ok then
+        if step then remember({font = font.name()}) end
+    else                                -- the setting stays: it may come from another PC, where the font is
+        say(why .. "; the game's font is used", 167)
+        font_use(font.GAME)
+    end
 end
 
 local function show_screen(scroll, cursor)
@@ -283,7 +348,9 @@ local function start(again)
             say('please report that line at ' .. ident.issues, 167)
         end
     end
-    ops.set_metrics(nui.N.metrics())
+    fontc.game = nui.N.metrics()
+    ops.set_metrics(fontc.game)
+    fontc.due = true
     if settings.wintype and settings.wintype > 0 then nui.pin_type(settings.wintype) else nui.pin_type(nil) end
     win = Window.new(nui.N, {app = app, on_place = save_place,
                              on_collapse = function(collapsed) remember({collapsed_on_load = collapsed}) end})
@@ -873,6 +940,13 @@ app.prefs = {
     nav_key = function() return kbd.capture and 'Press a key' or kbd_key().label end,
     -- the Settings row "Controller buttons": the chord, or the prompt while two buttons are awaited
     pad_chord = function() return padc.wait and 'Press two buttons' or pad_chord().label end,
+    -- the font in use, nil when the DLL has none to offer: the Settings screen leaves both rows out then
+    font = function()
+        if not (fontc.game and font.supported(nui.N)) then return nil end
+        return font.on() and font.name() or 'Game'
+    end,
+    font_on = font.on,
+    text_size = function() return font.size(settings.text_size) end,
     scale_name = function()
         local m = settings.scale_mode or 'one'
         if m == 'sim' then return ('Sim %dx%d'):format(settings.sim_w, settings.sim_h) end
@@ -888,12 +962,18 @@ app.prefs = {
             apply_timed()
         elseif key == 'size' then
             settings.size = math.max(0.5, math.min(3, math.floor(((settings.size or 1) + 0.1 * (step or 1)) * 10 + 0.5) / 10))
-            rescale(mouse)
+            rescale_input(mouse)
         elseif key == 'scale' then
             local i = 1
             for n, m in ipairs(SCALES) do if m == settings.scale_mode then i = n end end
             settings.scale_mode = SCALES[i % #SCALES + 1]
-            rescale(mouse)
+            rescale_input(mouse)
+        elseif key == 'font' then
+            fontc.step = true                   -- font_tick finds the next one this PC has, and saves it
+        elseif key == 'text_size' then
+            if not font.on() then return end
+            settings.text_size = font.size(font.size(settings.text_size) + (step or 1))
+            fontc.due = true
         elseif key == 'wintype' then
             settings.wintype = ((settings.wintype or 0) + 1) % 9
             if settings.wintype == 0 then nui.pin_type(nil) else nui.pin_type(settings.wintype) end
@@ -983,6 +1063,7 @@ local function use_character(name)
         local flags = settings.share_textures == false and 'noshare' or nil
         if flags ~= retry.flags then say('texture sharing ' .. (flags and 'off' or 'on') .. ' after a reload', 167) end
         apply_view()
+        fontc.due = true
         place_window()
         win.collapsed = settings.collapsed_on_load == true
         app:home()
@@ -1010,6 +1091,7 @@ windower.register_event('prerender', function()
     end
     local now = os.clock()
     nui.poll_drawing(now)
+    font_tick()
     win:tick(now)
     nui.tick(now, restyled)
     pages.tick(now)
@@ -1156,6 +1238,7 @@ local function status()
         nui.wt.type, nui.wt.follow and 'auto' or 'pinned', tostring(gt), src or 'not found',
         s.ui_found and (s.ui_w .. 'x' .. s.ui_h) or 'not found', us and ('%.3f'):format(us) or 'not reported',
         s.rt_w, s.rt_h, nui.view.f, nui.view.mode, nui.view.size, nui.view.mf or 1))
+    if font.on() then say(('font %s %d'):format(font.name(), font.size(settings.text_size))) end
     pad_status_lines()
     kbd_status_lines()
     if win then
@@ -1224,6 +1307,7 @@ local HELP = {
     '  //%s size [+|-|n|reset]   the window size (0.5 - 3.0)',
     '  //%s scale one | ui | sim <w> <h> | auto | off',
     '  //%s wintype auto | 1-8',
+    '  //%s font [game | <name>]   the text in the game\'s font, or in one on this PC',
     '  //%s uncompletable   toggle uncompletable quests',
     '  //%s timed [on | off]   show daily, weekly and monthly records (off by default)',
     '  //%s pad [on | off | status]   take the controller (L3+R3, or your chord, does too)',
@@ -1310,6 +1394,16 @@ windower.register_event('addon command', function(...)
         save()
         if win then win:resend() win:flush() pages.restyle() end
         say('window type ' .. nui.wt.type .. (settings.wintype == 0 and ' (follows the game)' or ''))
+    elseif cmd == 'font' then
+        if not start() then return end
+        if not (fontc.game and font.supported(nui.N)) then say('_chronicle.dll has no system fonts', 167) return end
+        if a then
+            local ok, why = font_use(table.concat(args, ' ', 2), font.size(settings.text_size))
+            if not ok then say(why, 167) return end
+            fontc.due, fontc.step = false, false
+            remember({font = font.name()})
+        end
+        say('font: ' .. (font.on() and font.name() .. ' ' .. font.size(settings.text_size) or "the game's"))
     elseif cmd == 'uncompletable' then
         settings.show_uncompletable = not settings.show_uncompletable
         data.set_show_uncompletable(settings.show_uncompletable)

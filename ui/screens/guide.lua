@@ -461,7 +461,7 @@ function S.content(b, ctx)
     local function chain(label, names, dir)
         if not names or #names == 0 then return end
         b:text(0, y, C.dim, label)
-        local x = 90
+        local x = math.max(90, ops.text_w('< Previous') + 8)
         for _, n in ipairs(names) do
             local s = ops.fit(n, w - x)
             local tw = ops.text_w(s)

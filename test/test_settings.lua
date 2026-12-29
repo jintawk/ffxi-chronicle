@@ -453,6 +453,42 @@ do
     check('reset: as before', win.x == 200 and win.y == 150, win.x .. ',' .. win.y)
 end
 
+---------------------------------------------------------------------------------------------------------------------------
+-- the text font (test_font.lua tests what it does): saved per character, and new in files of an earlier version
+do
+    local F = dofile('test/fonts.lua')
+    local fonts = F.fake({['Segoe UI'] = F.WIDE, Tahoma = F.NARROW})
+    local function pc(f) return {fake = {fonts = f, metrics = F.GAME}} end
+    local d = fresh()
+    write(d .. 'data/settings_berrant.lua', 'return {\n    ["size"] = 0.9,\n    ["visible_on_load"] = true,\n}\n')
+    local env = load(d, pc(fonts))
+    check('font: a file of an earlier version: the game\'s, size 14, the rest kept',
+        env.app.settings.font == 'game' and env.app.settings.text_size == 14 and near(env.app.settings.size, 0.9))
+    env.cmd('font', 'segoe', 'ui')
+    env.app.prefs.change('text_size', 1)
+    env.frame()
+    check('font: saved, by the font\'s own name', slurp(d .. 'data/settings_berrant.lua'):find('"Segoe UI"', 1, true) ~= nil)
+    env.fire('logout')
+    env.fire('login', 'Aldreth')
+    env.frame()
+    check('font: another character has the game\'s', env.app.settings.font == 'game' and env.app.settings.text_size == 14)
+    env = load(d, pc(fonts))
+    env.frame()
+    check('font: loaded again', env.app.settings.font == 'Segoe UI' and env.app.settings.text_size == 15
+        and env.N.font_opens[1] and env.N.font_opens[1].name == 'Segoe UI')
+    -- the file on a PC without the font: used as it is, not rewritten
+    local file = slurp(d .. 'data/settings_berrant.lua')
+    env = load(d, pc({}))
+    env.frame() env.frame()
+    check('font: on a PC without it: said', said(env, "font 'Segoe UI' is not installed"))
+    env.app.prefs.change('nav')
+    check('font: and kept when something else is saved', slurp(d .. 'data/settings_berrant.lua'):find('"Segoe UI"', 1, true) ~= nil and file ~= nil)
+    write(d .. 'data/settings_berrant.lua', 'return {font = 5, text_size = "big", size = 0.9}')
+    env = load(d, pc(fonts))
+    env.frame()
+    check('font: values of another type: the defaults', env.app.settings.font == 'game' and env.app.settings.text_size == 14)
+end
+
 os.execute = execute
 if UNIX then os.execute(('rm -rf "%s"'):format(ROOT)) end
 print(('test_settings: %d passed, %d failed'):format(pass, fail))

@@ -645,6 +645,33 @@ do
     check('gif: a PNG is not one', gif.size(png) == nil and gif.to_bmp(png) == nil)
 end
 
+-- the same page with a system font's widths (core/font.lua), at the narrowest and the widest of the made-up ones. Last: the widths
+-- stay changed when there is no DLL to give the game's
+do
+    local F = dofile('test/fonts.lua')
+    local game = ops.metrics() or F.GAME
+    ops.set_metrics(game)
+    local function draw(w, tab)
+        local b = ops.new()
+        local h = D.draw(b, doc, 0, 0, w, {tabs = {[tabs.group] = tab}, pics = function() return 'loading' end})
+        return b, h
+    end
+    local before = {}
+    for tab = 1, 3 do before[tab] = draw(640, tab):text_out() end
+    for _, c in ipairs({{'narrow', F.NARROW, 12}, {'narrow', F.NARROW, 15}, {'wide', F.WIDE, 12}, {'wide', F.WIDE, 15}}) do
+        ops.set_metrics(F.metrics(c[2], c[3], game))
+        for _, w in ipairs({300, 420, 540, 640, 800, 1000}) do
+            for tab = 1, 3 do
+                local b = draw(w, tab)
+                local bad = F.overlaps(b:text_out(), w, ops)
+                check(('%s %d, w %d tab %d: every text in the column, none over another'):format(c[1], c[3], w, tab), #bad == 0, #bad .. ', ' .. tostring(bad[1]))
+            end
+        end
+    end
+    ops.set_metrics(game)
+    for tab = 1, 3 do check('back in the game\'s font: as before, tab ' .. tab, draw(640, tab):text_out() == before[tab]) end
+end
+
 print(('  decoded page: %.0f KB of heap (markup %d KB)'):format(heap1 - heap0, #mk.body / 1024))
 check('decoded page under 400 KB of heap', heap1 - heap0 < 400, heap1 - heap0)
 print(('test_doc: %d passed, %d failed'):format(pass, fail))

@@ -1140,7 +1140,10 @@ function D.draw(b, doc, X0, Y0, W, opts)
         if opts.float_log then opts.float_log[#opts.float_log + 1] = {k = 'heading', level = hb.level, y = y, x0 = x0, text = text} end    -- test_pages (rule 130)
         -- the lines, as ranges {s, e} of the text
         local lines
-        if not D.WRAP_HEADINGS or title_w(text, px) <= column_right() - x0 then
+        -- beside a picture its edge counts too; only with a system font's widths, so a page in the game's font stays as approved
+        local M = ops.metrics()
+        local r = M and M.system and right_edge(y, y + px + 2) or column_right()
+        if not D.WRAP_HEADINGS or title_w(text, px) <= r - x0 then
             lines = {{s = 1, e = #text}}
         else
             lines = {}
@@ -1256,7 +1259,8 @@ function D.draw(b, doc, X0, Y0, W, opts)
                 kit.step_box(b, x - 17, by + 3, marks[n])
             elseif ordered and level == 1 then
                 local num = n .. '.'
-                b:text(x - 6 - text_w(num), by, C.gold, num)
+                -- 6 px before the text; less in a wide font, whose number would start left of the column
+                b:text(x - math.max(1, math.min(6, INDENT - text_w(num))) - text_w(num), by, C.gold, num)
             elseif level == 1 then b:rect(x - 13, by + 6, x - 8, by + 11, C.gold)
             elseif level == 2 then b:rect(x - 12, by + 7, x - 8, by + 11, alpha(C.gold_soft, 170))
             elseif level == 3 then b:rect(x - 13, by + 8, x - 7, by + 9, C.dim)

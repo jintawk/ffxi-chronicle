@@ -48,6 +48,7 @@ game's interface, in whichever of the eight window styles you have set in the ga
 - 1,916 walkthrough pages converted from BG-wiki, with headings, lists, coloured links, item icons,
   boss tables, maps and tabbed panels
 - The game's window art in any of its eight window styles, following the game's Config
+- The text in the game's own font, or in a system font such as Tahoma or Verdana that stays sharp at any window size
 - Drag to move, drag an edge or the corner to resize, with the text re-wrapping and your place kept
 - A controller works too: press both sticks, and the D-pad moves a cursor over everything you could click
 - Window place and size saved per character and per screen size
@@ -256,6 +257,7 @@ Ctrl+K no longer takes the keys, and the Settings screen has the same switch.
 | `//cr size [+ \| - \| 0.5-3 \| reset]` | Window size |
 | `//cr scale one \| ui \| sim <w> <h> \| auto \| off` | Draw scale: 1:1, the game's UI size, or a simulated screen |
 | `//cr wintype auto \| 1-8` | Follow the game's window style, or pin one |
+| `//cr font [game \| <name>]` | Draw the text in the game's font, or in any font on your PC (`//cr font Segoe UI`) |
 | `//cr uncompletable` | Show quests that can no longer be done |
 | `//cr timed [on \| off]` | Show the daily, weekly and monthly records (off by default) |
 | `//cr pad [on \| off \| status]` | Take or give back the controller (as L3 + R3), turn it on or off, or say why it is not working |
@@ -415,6 +417,14 @@ Credit for the walkthrough text and the pictures belongs to BG-wiki's contributo
 
 Item icons, window art and fonts are read from your own game installation at run time, read only.
 None of them are shipped.
+
+## The text font
+
+The text is drawn in the game's own font. To use a system font instead, click Font on the Settings screen (Window): it
+steps through Tahoma, Verdana, Segoe UI, Arial, DejaVu Sans and Liberation Sans, whichever your PC has, and back to the
+game's. `//cr font <name>` takes any other installed font. Text size (12 to 15) is the size of that font; for larger text,
+raise Size, which keeps it sharp. Headings and window titles stay in the game's fonts. If the font is not on this PC,
+Chronicle says so in the chat log and uses the game's.
 
 ## The native layer
 

@@ -17,8 +17,9 @@ local HEAD = 30                 -- a section heading: its title and the rule und
 -- the sections and their rows: label, current value text, what a click does (app.prefs holds the actions)
 local function sections(app)
     local s, pr = app.settings, app.prefs
+    local face = pr.font and pr.font()           -- the font's name, nil when the DLL has no system fonts: no rows then
     local on = function(v) return v and 'On' or 'Off' end
-    return {
+    local list = {
         {title = 'General', rows = {
             {key = 'show_uncompletable', label = 'Quests you can no longer do', value = s.show_uncompletable and 'Shown' or 'Hidden'},
             {key = 'show_timed', label = 'Daily, weekly, monthly records', value = s.show_timed == true and 'Shown' or 'Hidden'},
@@ -39,6 +40,12 @@ local function sections(app)
             {key = 'nav_key', label = 'Keys that open Chronicle', value = pr.nav_key and pr.nav_key() or 'Ctrl+K'},
         }},
     }
+    if face then
+        local win = list[2].rows
+        table.insert(win, 4, {key = 'font', label = 'Font', value = face})
+        table.insert(win, 5, {key = 'text_size', label = 'Text size', value = tostring(pr.text_size()), steps = true, off = not pr.font_on()})
+    end
+    return list
 end
 S.sections = sections
 
@@ -76,11 +83,13 @@ function S.content(b, ctx)
             if r.steps then x = x - 30 end
             -- the label gives way to the button at a narrow window, never the other way round
             local lx1 = (r.steps and x - 34 or x) - 8
-            b:text(10, y + 8, C.bold, ops.fit(r.label, lx1 - 10))
+            b:text(10, y + 8, r.off and C.dim or C.bold, ops.fit(r.label, lx1 - 10))
             if r.steps then
-                kit.button(b, x - 30, y + 5, 26, 22, '-', {}, {id = 'set', key = r.key, step = -1})
+                -- a row that does nothing now: dim, and nothing to click
+                local st, id = {dim = r.off}, r.off and 'noop' or 'set'
+                kit.button(b, x - 30, y + 5, 26, 22, '-', st, {id = id, key = r.key, step = -1})
                 kit.button(b, x, y + 5, bw, 22, r.value, {dim = true}, {id = 'noop'})
-                kit.button(b, x + bw + 4, y + 5, 26, 22, '+', {}, {id = 'set', key = r.key, step = 1})
+                kit.button(b, x + bw + 4, y + 5, 26, 22, '+', st, {id = id, key = r.key, step = 1})
             else
                 kit.button(b, x, y + 5, bw, 22, r.value, {}, {id = 'set', key = r.key})
             end
