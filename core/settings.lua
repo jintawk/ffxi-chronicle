@@ -2,10 +2,11 @@
     Chronicle: the settings, one file per character: data/settings_<character>.lua, a flat table of numbers, booleans and
     short strings.
 
-        settings.load(dir, char, defaults) -> values, why
+        settings.load(dir, char, defaults) -> values, why, held
             a new table with every key of `defaults`. A value of another type (or a number that is not finite) falls back to its
             default, and a key the defaults do not have is dropped. why: the file that could not be read (the values are then the
-            defaults), else nil. It never throws and never writes over a file it could not read.
+            defaults), else nil. held: that file is the character's own and could not be opened, so it may be whole. It never throws
+            and never writes over a file it could not read.
         settings.save(dir, char, values, defaults) -> true | false
 
     Not Windower's config library: its parse() builds every character's section from the values in use, so a reload gave one
@@ -37,17 +38,24 @@ local function merged(defaults, over)
     return out
 end
 
--- -> the file's text, or nil when there is no file (one that cannot be read is '')
+local ENOENT = 2               -- the same number on Windows
+
+-- -> the file's text (one that cannot be read is ''), or nil when there is no file, or nil and why when it cannot be opened
 local function slurp(path)
-    local f = io.open(path, 'rb')
-    if not f then return nil end
+    local f, msg, code = io.open(path, 'rb')
+    if not f then
+        msg = tostring(msg)
+        if code == ENOENT or (not code and msg:find('No such file', 1, true)) then return nil end
+        return nil, msg:match('([^:]*)$'):match('^%s*(.-)%s*$')
+    end
     local s = f:read('*a')
     f:close()
     return s or ''
 end
 
--- -> the file's table, or nil when it does not parse
+-- -> the file's table, or nil when it does not parse, and why when there is more to say
 local function parse_own(src)
+    if src:byte(1) == 27 then return nil, 'compiled Lua' end       -- loadstring would run it
     local fn = loadstring(src)
     if not fn then return nil end
     setfenv(fn, {})
@@ -102,13 +110,16 @@ end
 
 function settings.load(dir, char, defaults)
     dir = fsave.data_dir(dir)
-    local src = slurp(dir .. file_of(char))
+    local function named(file, why) return why and ('%s (%s)'):format(file, why) or file end
+    local src, why = slurp(dir .. file_of(char))
     if src then
-        local own = parse_own(src)
-        return merged(defaults, own or {}), not own and file_of(char) or nil
+        local own, bad = parse_own(src)
+        return merged(defaults, own or {}), not own and named(file_of(char), bad) or nil
     end
-    src = slurp(dir .. LEGACY)
-    if not src then return merged(defaults, {}) end
+    -- there, but not to be opened now: no import over it
+    if why then return merged(defaults, {}), named(file_of(char), why), true end
+    src, why = slurp(dir .. LEGACY)
+    if not src then return merged(defaults, {}), why and named(LEGACY, why) or nil end
     local old = parse_legacy(src)
     -- not whole (an older version may be writing it now): no file is made of it, so the next login reads it again
     if not old then return merged(defaults, {}), LEGACY end

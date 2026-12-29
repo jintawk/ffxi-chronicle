@@ -288,10 +288,15 @@ do
     hook(env)
     check('retry: and is done', shown(env) and env.saves == 1)
     env, d = waiting('return {visible_on_load = false}')
-    env.cmd('open', 'quest', 'sandoria', '84')
     env.cmd('records')
     hook(env)
-    check('retry: a page that could not open is not a window shown', hidden(env) and saved(d, 'berrant').visible_on_load == false)
+    check('retry: a tab that could not open is not a window shown', hidden(env) and saved(d, 'berrant').visible_on_load == false)
+    env, d = waiting('return {visible_on_load = false}')
+    env.cmd('open', 'quest', 'sandoria', '84')
+    check('retry: a page asked for: nothing saved yet', env.saves == 0)
+    hook(env)
+    check('retry: then opened, and the window is remembered shown', shown(env) and env.app.view.name == 'guide'
+        and saved(d, 'berrant').visible_on_load == true)
 
     -- asked for at the title screen, then a character who left it hidden
     env, d = waiting('return {visible_on_load = false}', {logged_in = false})
@@ -299,6 +304,46 @@ do
     env.fire('login', 'Berrant')
     hook(env)
     check('retry: a show at the title screen does not outlive the login', hidden(env) and env.saves == 0)
+end
+
+---------------------------------------------------------------------------------------------------------------------------
+-- loaded before the game names the player: a show or hide meanwhile holds and is saved for that character; with none, the window
+-- is as the character left it. The step progress and the data get the name once, as at a login
+do
+    local function named(src, cmds)
+        local d = fresh()
+        if src then write(file(d, 'berrant'), src) end
+        local env = load(d, {unnamed = true})
+        env.frame()
+        for _, c in ipairs(cmds) do env.cmd(unpack(c)) end
+        local names = {}
+        for _, m in ipairs({require('core/progress'), require('core/data')}) do
+            local real = m.on_login
+            m.on_login = function(name) names[#names + 1] = tostring(name) return real(name) end
+        end
+        env.player = 'Berrant'
+        for _ = 1, 4 do env.frame(1.1) end
+        return env, d, names
+    end
+    local env, d, names = named(nil, {{'hide'}})
+    check('unnamed: hidden meanwhile: hidden', hidden(env))
+    check('unnamed: and saved', saved(d, 'berrant').visible_on_load == false)
+    check('unnamed: progress and data get the name, once each', table.concat(names, ' ') == 'Berrant Berrant', table.concat(names, ' '))
+    env, d = named('return {visible_on_load = false, size = 0.7}', {{'hide'}, {'show'}})
+    check('unnamed: shown meanwhile: shown', shown(env))
+    check('unnamed: saved, the other settings kept', saved(d, 'berrant').visible_on_load == true and saved(d, 'berrant').size == 0.7)
+    env, d = named('return {visible_on_load = false}', {})
+    check('unnamed: nothing chosen: as left, nothing saved', hidden(env) and env.saves == 0)
+    env, d = named(nil, {})
+    check('unnamed: nothing chosen: shown, nothing saved', shown(env) and env.saves == 0)
+    -- the choice is that character's only
+    env, d = named(nil, {{'hide'}})
+    to(env, 'Aldreth')
+    check('unnamed: not for the next character', shown(env) and next(saved(d, 'aldreth')) == nil)
+    env = load(fresh(), {unnamed = true})
+    env.cmd('hide')
+    to(env, 'Aldreth')
+    check('unnamed: nor after a logout', shown(env) and env.saves == 0)
 end
 
 ---------------------------------------------------------------------------------------------------------------------------

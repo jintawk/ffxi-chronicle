@@ -112,6 +112,61 @@ do
 end
 
 ---------------------------------------------------------------------------------------------------------------------------
+-- a character's file that is there but cannot be opened, and one of compiled Lua
+local OWN = 'return {["size"] = 1.3, ["nav_key"] = "ctrl+n", ["wintype"] = 2}'
+local OLD = '<settings><global><size>2</size><nav_key>f10</nav_key></global></settings>'
+-- fn() while io.open cannot open the files whose name ends in `name`, as another program holding them open does
+local function locked(name, fn)
+    local open = io.open
+    io.open = function(p, mode)
+        if p:sub(-#name) == name then return nil, p .. ': Permission denied', 13 end
+        return open(p, mode)
+    end
+    local r = {pcall(fn)}
+    io.open = open
+    if not r[1] then error(r[2], 0) end
+    return unpack(r, 2, 4)
+end
+do
+    local d = fresh()
+    local path = d .. 'data/settings_berrant.lua'
+    write(path, OWN)
+    write(d .. 'data/settings.xml', OLD)
+    local v, why, held = locked('settings_berrant.lua', function() return store.load(d, 'berrant', DEF) end)
+    check('locked: the defaults, not the old file', same(v, DEF) and held == true, dump(v))
+    check('locked: named, with the reason', why == 'data/settings_berrant.lua (Permission denied)', why)
+    check('locked: the file is as it was', slurp(path) == OWN)
+    check('locked: read once it can be opened', store.load(d, 'berrant', DEF).size == 1.3)
+    v, why, held = locked('settings.xml', function() return store.load(d, 'aldreth', DEF) end)
+    check('locked: the old file: the defaults, named, no file made', same(v, DEF) and not held
+        and why == 'data/settings.xml (Permission denied)' and slurp(d .. 'data/settings_aldreth.lua') == nil, why)
+    check('locked: the old file: imported later', store.load(d, 'aldreth', DEF).size == 2)
+
+    -- in the addon: what the player does with the window leaves the file alone, a setting replaces it
+    local env = locked('settings_berrant.lua', function() return load(d) end)
+    check('locked: said so', said(env, 'data/settings_berrant.lua (Permission denied) unreadable, defaults in use'))
+    check('locked: defaults in use', env.app.settings.size == 1 and env.app.settings.nav_key == 'ctrl+k')
+    for _, c in ipairs({'hide', 'show', 'compact', 'compact', 'records'}) do env.cmd(c) end
+    env.win():pad_click({id = 'navtab', i = 2})
+    env.fire('logout')
+    check('locked: the window and the tab save nothing', slurp(path) == OWN)
+    env.fire('login', 'Berrant')
+    check('locked: the next login reads it', env.app.settings.size == 1.3)
+    env = locked('settings_berrant.lua', function() return load(d) end)
+    env.cmd('wintype', '3')
+    check('locked: a setting is saved', loadstring(slurp(path))().wintype == 3)
+    env.cmd('hide')
+    check('locked: and from then on the window too', loadstring(slurp(path))().visible_on_load == false)
+    windower = nil                      -- the store by itself again
+
+    local code = string.dump(loadstring(OWN))
+    write(path, code)
+    v, why = store.load(d, 'berrant', DEF)
+    check('compiled Lua: refused', same(v, DEF) and why == 'data/settings_berrant.lua (compiled Lua)', why)
+    check('compiled Lua: left alone', slurp(path) == code)
+end
+
+---------------------------------------------------------------------------------------------------------------------------
 -- the one-time import of data/settings.xml
 local XML = [[
 <?xml version="1.1" ?>
@@ -294,7 +349,7 @@ do
     env = load(d, {unnamed = true})
     env.frame()
     check('between zones: not shown yet, defaults', env.win() == nil and env.app.settings.size == 1)
-    env.cmd('hide')
+    env.cmd('compact')
     check('between zones: nothing saved', slurp(d .. 'data/settings_berrant.lua') == 'return {size = 2}')
     env.player = 'Berrant'
     env.frame(1.1)
@@ -425,7 +480,88 @@ do
     check('edge: clamped to the new screen', win.x == 1280 - 60 and win.y == 720 - 40, win.x .. ',' .. win.y)
     check('edge: the size never exceeds the screen', win.w == 620 and win.h == 720, win.w .. 'x' .. win.h)
     local p = place_of(d, 'berrant', '1280x720')
-    check('edge: the clamped place is the one saved', p and p.x == 1220 and p.y == 680 and p.h == 720)
+    check('edge: the clamped place is the one saved', p and p.x == 1220 and p.y == 680)
+    check('edge: with the size the player chose', p and p.w == 620 and p.h == 760, p and p.h)
+end
+
+-- a screen too small for the window: it is cut to fit, and the size the player chose comes back
+do
+    local d = fresh()
+    local opts = {screen_w = 1920, screen_h = 1080}
+    local env = load(d, opts)
+    local win = env.win()
+    win.x, win.y, win.w, win.h = 300, 100, 620, 900
+    win.on_place()
+    local function is(w, h) return win.w == w and win.h == h end
+    local function size() return win.w .. 'x' .. win.h end
+    env.cmd('size', '2')
+    check('cut: to the smaller screen', is(620, 540), size())
+    local p = place_of(d, 'berrant', '960x540')
+    check('cut: the chosen size is saved', p and p.w == 620 and p.h == 900, p and p.h)
+    env.cmd('size', '3')
+    check('cut: further', is(620, 360), size())
+    env.cmd('size', '1')
+    check('cut: size 1 again: the chosen size', is(620, 900), size())
+    env.cmd('scale', 'sim', '960', '540')
+    check('cut: by Scale', is(620, 540), size())
+    env.cmd('scale', 'one')
+    check('cut: and back', is(620, 900), size())
+    env.cmd('size', '2')
+    env.fire('logout')
+    env.fire('login', 'Berrant')
+    check('cut: the same after a login', is(620, 540), size())
+    env = load(d, opts)
+    win = env.win()
+    env.cmd('size', '1')
+    check('cut: and after a reload', is(620, 900), size())
+
+    -- the grip: what is dragged is the new size, a side that is not dragged keeps the chosen one
+    local function drag(edge, dx, dy)
+        for _, h in ipairs(win.chrome_b.hits) do
+            if h.resize == edge then
+                local x, y = (win.x + h.x0 + 2) * f(), (win.y + h.y0 + 2) * f()
+                env.fire('mouse', 0, x, y, 0, false)
+                env.fire('mouse', 1, x, y, 0, false)
+                env.fire('mouse', 0, x + dx * f(), y + dy * f(), 0, false)
+                env.fire('mouse', 2, x + dx * f(), y + dy * f(), 0, false)
+                env.frame()
+                return
+            end
+        end
+    end
+    env.cmd('size', '2')
+    win.x, win.y = 100, 4
+    win:invalidate('all') win:flush()
+    drag('x', -50, 0)
+    check('grip: the width is dragged', win.w == 570, size())
+    env.cmd('size', '1')
+    check('grip: the width is the new one, the height the chosen one', is(570, 900), size())
+    env.cmd('size', '2')
+    win.x, win.y = 100, 4
+    win:invalidate('all') win:flush()
+    local h0 = win.h
+    drag('y', 0, -100)
+    check('grip: the height is dragged', win.h == h0 - 100, size())
+    env.cmd('size', '1')
+    check('grip: and is the new one', is(570, h0 - 100), size())
+end
+
+-- //cr reset: the default size and place, saved
+do
+    local d = fresh()
+    local env = load(d)
+    local win = env.win()
+    win.x, win.y, win.w, win.h = 700, 500, 1000, 1200
+    win.on_place()
+    env.cmd('reset')
+    check('reset: size and place', win.w == 620 and win.h == 760 and win.x == 200 and win.y == 150, win.w .. 'x' .. win.h)
+    local p = place_of(d, 'berrant', '3840x2160')
+    check('reset: saved', p and p.w == 620 and p.h == 760 and p.x == 200 and p.y == 150)
+    win.w, win.h = 1000, 1200
+    env.cmd('size', '3')
+    env.cmd('reset')
+    env.cmd('size', '1')
+    check('reset: the chosen size too, where the screen cuts it', win.w == 620 and win.h == 760, win.w .. 'x' .. win.h)
 end
 
 -- a place saved before for the new screen: not loaded by the change, loaded at login and at start

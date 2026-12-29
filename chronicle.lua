@@ -112,10 +112,12 @@ local defaults = {
 -- One table for the whole session (the app holds it), filled again for each character. A file that cannot be read never stops
 -- the addon loading (review LIFE-6): that character gets the defaults, and the file is replaced only when a setting is changed.
 local settings = {}
+local held = false              -- this character's file could not be opened: only a setting the player changes is saved over it
 local function use_settings(name)
     char = name and name:lower() or nil
     local values, why = defaults, nil
-    if char then values, why = store.load(HERE, char, defaults) end
+    held = false
+    if char then values, why, held = store.load(HERE, char, defaults) end
     for k in pairs(defaults) do settings[k] = values[k] end
     if why then say(why .. ' unreadable, defaults in use', 167) end
 end
@@ -126,21 +128,25 @@ end
 use_settings(player_name())
 -- Loaded while the game is logged in but does not name the player yet (between zones): asked again from prerender, from this time on
 local name_due = nil
+local shown_unnamed = nil       -- what the player chose meanwhile: shown (true) or hidden (false)
 do
     local info = windower.ffxi.get_info()
     if not char and info and info.logged_in then name_due = 0 end
 end
-local function save()
+-- state: only the window's state or the tab changed, not a setting
+local function save(state)
+    if state and held then return end
     local info = windower.ffxi.get_info()
-    if char and info and info.logged_in then store.save(HERE, char, settings, defaults) end
+    if char and info and info.logged_in and store.save(HERE, char, settings, defaults) then held = false end
 end
 -- values the player's action set, by key: saved only when one of them is new
 local function remember(values)
     local changed = false
+    if name_due and values.visible_on_load ~= nil then shown_unnamed = values.visible_on_load end
     for k, v in pairs(values) do
         if settings[k] ~= v then settings[k], changed = v, true end
     end
-    if changed then save() end
+    if changed then save(values.font == nil) end
 end
 
 ---------------------------------------------------------------------------
@@ -231,7 +237,8 @@ end
 local function save_place()
     if not win or not char_name() then return end
     local sw, sh = nui.screen()
-    places.save(HERE, char_name(), sw, sh, {x = win.x, y = win.y, w = win.w, h = win.h})
+    local w, h = win:full_size()
+    places.save(HERE, char_name(), sw, sh, {x = win.x, y = win.y, w = w, h = h})
 end
 
 local function place_window()
@@ -240,7 +247,7 @@ local function place_window()
     win:set_screen_size(sw, sh)
     win:resend()            -- a new screen or scale: every layer sent again, as before the identical-text skip (ui/window.lua)
     if p then
-        win.w, win.h = Window.clamp_size(p.w, p.h, sw, sh)
+        win:set_size(tonumber(p.w), tonumber(p.h))
         win.x = math.max(0, math.min(p.x, sw - 60))
         win.y = math.max(Window.TOP, math.min(p.y, sh - 40))
     end
@@ -309,7 +316,8 @@ app.on_change = show_screen
 -- after retry_s seconds, then 30 s, then 2 minutes, then give up with one line (review LIFE-1: a signature an SE update broke
 -- never comes back, and each try stalls the game). Said once when it starts waiting; a command that shows the window starts over.
 local RETRY_AFTER = {nil, 30, 120}         -- [1] is the DLL's own retry_s
-local retry = {at = nil, said = false, show = false, n = 0}
+-- open: what //cr open asked for meanwhile, done once the window is there.
+local retry = {at = nil, said = false, show = false, n = 0, open = nil}
 local said_assets = false         -- the art warning below is said once a session, not every start
 
 local function start(again)
@@ -325,10 +333,10 @@ local function start(again)
             if not retry.said then say(tostring(msg) .. '; retrying', 167) retry.said = true end
             retry.at = os.clock() + wait
         elseif retry_s then
-            retry.at, retry.said = nil, false
+            retry.at, retry.said, retry.open = nil, false, nil
             say(tostring(msg) .. '; gave up (//' .. ident.short .. ' show tries again)', 167)
         else
-            retry.at, retry.said = nil, false
+            retry.at, retry.said, retry.open = nil, false, nil
             say(tostring(msg), 167)
         end
         return false
@@ -359,6 +367,9 @@ local function start(again)
     pages.attach(app, win, nui.N, HERE)
     win.collapsed = settings.collapsed_on_load == true
     show_screen(0)
+    local open = retry.open
+    retry.open = nil
+    if open then open() end
     return true
 end
 
@@ -371,7 +382,7 @@ local function show()
 end
 local pad_give, kbd_give        -- the controller and the keyboard go back to the game with the window (below)
 local function hide()
-    retry.show = false
+    retry.show, retry.open = false, nil
     if pad_give then pad_give() end
     if kbd_give then kbd_give() end
     if win then win:hide() end
@@ -988,9 +999,9 @@ app.prefs = {
         elseif key == 'nav_key' then
             kbd.capture = not kbd.capture       -- the next key pressed is the nav key (kbd_capture); a second click cancels
         elseif key == 'reset' then
-            win.x, win.y, win.w, win.h = 200, 150, 620, 760
             place_window()
             win.x, win.y = 200, 150
+            win:set_size(620, 760)              -- after place_window, which loads the saved size
             save_place()
         end
         save()
@@ -1052,7 +1063,10 @@ end
 -- a character's settings, and what follows from them (login; or its name known only some time after a load)
 local function use_character(name)
     use_settings(name)
+    -- shown or hidden by the player before the name was known: that holds, and is saved for this character
+    if shown_unnamed ~= nil then remember({visible_on_load = shown_unnamed}) end
     name_due = not char and 0 or nil
+    if char then shown_unnamed = nil end
     data.set_show_uncompletable(settings.show_uncompletable)
     apply_timed()
     if win then
@@ -1080,7 +1094,11 @@ windower.register_event('prerender', function()
     if name_due and os.clock() >= name_due then
         name_due = os.clock() + 1
         local name = player_name()
-        if name then use_character(name) end
+        if name then
+            data.on_login(name)
+            progress.on_login(name)
+            use_character(name)
+        end
     end
     if not win then
         if retry.at and os.clock() >= retry.at then
@@ -1172,15 +1190,17 @@ windower.register_event('zone change', function(new_id)
 end)
 
 windower.register_event('login', function(name)
+    name = name or player_name()
     data.on_login(name)
     progress.on_login(name)
     roe.reset()
     local info = windower.ffxi.get_info()
     roe.on_zone(info and info.zone)
-    use_character(name or player_name())
+    use_character(name)
 end)
 
 windower.register_event('logout', function()
+    name_due, shown_unnamed = nil, nil
     roe.reset()
     progress.flush()
     save_place()
@@ -1286,12 +1306,19 @@ local function open_page(args)
         say(hidden and ('timed records are hidden (//%s timed on)'):format(ident.short) or 'no record ' .. args[n], 167)
         return
     end
-    if not start() then return end
-    remember({active_tab = cat, visible_on_load = true, collapsed_on_load = false})
-    -- shown and expanded first: a page's saved reading place is only restored on a window that is laid out
-    if win.collapsed then win:toggle_collapse() end
-    if not win.visible then win:show() end
-    if area then app:entry(cat, area, name, id) else app:roe_objective(id) end
+    local function go()
+        remember({active_tab = cat, visible_on_load = true, collapsed_on_load = false})
+        -- shown and expanded first: a page's saved reading place is only restored on a window that is laid out
+        if win.collapsed then win:toggle_collapse() end
+        if not win.visible then win:show() end
+        if area then app:entry(cat, area, name, id) else app:roe_objective(id) end
+    end
+    retry.open = nil                    -- this one replaces a page still waiting for the hook
+    if start() then go()
+    elseif retry.at then
+        retry.open = go
+        if name_due then shown_unnamed = true end
+    end
 end
 
 local HELP = {

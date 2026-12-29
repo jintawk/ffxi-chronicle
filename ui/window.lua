@@ -75,6 +75,7 @@ function W.new(native, opts)
     self.N = native
     self.x, self.y = opts.x or 200, opts.y or 150
     self.w, self.h = opts.w or 620, opts.h or 760
+    self.full_w, self.full_h = nil, nil     -- the width and height the player chose, while the screen is too small to show them
     self.screen_w, self.screen_h = opts.screen_w or 3840, opts.screen_h or 2160
     self.visible = false
     self.collapsed = false
@@ -112,9 +113,17 @@ function W.clamp_size(w, h, sw, sh)
     return w, h
 end
 
+-- the size the player chose: what is saved, and what every change of the screen starts from
+function W:full_size() return self.full_w or self.w, self.full_h or self.h end
+
+function W:set_size(w, h)
+    self.w, self.h = W.clamp_size(w, h, self.screen_w, self.screen_h)
+    self.full_w, self.full_h = w > self.w and w or nil, h > self.h and h or nil
+end
+
 function W:set_screen_size(sw, sh)
     self.screen_w, self.screen_h = sw, sh
-    self.w, self.h = W.clamp_size(self.w, self.h, sw, sh)
+    self:set_size(self:full_size())
     self.x = math.max(0, math.min(self.x, sw - 60))
     self.y = math.max(TOP, math.min(self.y, sh - 40))
     self:invalidate('all')
@@ -124,6 +133,7 @@ end
 function W:set_screen(S, scroll, cursor)
     self.S = S
     self.scroll = scroll or 0
+    self.keep_place, self.blocks = nil, nil            -- the reading place was the old screen's
     if self.picture then self:close_picture() end      -- the popup belongs to the screen it was opened on (review UI-5)
     self.hover, self.pressed = nil, nil
     -- the controller's cursor: the one this screen was left with (back), else the first target in view (W:pad_refind); a
@@ -238,7 +248,7 @@ function W:flush()
             self.stats.content_ms = clock_ms() - t0
             self.stats.layouts = self.stats.layouts + 1
             if self.resize then self.resize.laid = t0 / 1000 end
-            if anchor then self.scroll = self:scroll_for(anchor) end
+            if anchor and blocks then self.scroll = self:scroll_for(anchor) end
             self:clamp_scroll()
             send(self, L_CONTENT, 1, b)
         else
@@ -645,6 +655,8 @@ function W:tick(now)
         if w ~= self.w or h ~= self.h then
             if w ~= self.w then self.keep_place = true end
             self.w, self.h = w, h
+            if r.mode:find('x') then self.full_w = nil end      -- dragged: this is the size chosen now
+            if r.mode:find('y') then self.full_h = nil end
             r.hold = r.release or (W.RESIZE_S > 0 and r.laid ~= nil and now - r.laid < W.RESIZE_S)
             self.dirty.chrome = true
             self:flush()

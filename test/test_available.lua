@@ -328,6 +328,26 @@ do
 end
 
 ---------------------------------------------------------------------------------------------------------------------------
+-- Available, the nations' missions: only the player's own nation's
+do
+    local env, app, data = load({settings = {filter_mode = AVAILABLE}})
+    local NATIONS = {[0] = 'sandoria', [1] = 'bastok', [2] = 'windurst'}
+    local function count(area) return #app:list_items('mission', area) end
+    for n = 0, 2 do
+        env.packets({{Type = 0xFFFF, Nation = n, ['Current Nation Mission'] = 0}})
+        for i = 0, 2 do
+            check(('AV-14: of %s, the list of %s'):format(NATIONS[n], NATIONS[i]), (count(NATIONS[i]) > 0) == (i == n), count(NATIONS[i]))
+        end
+        check('AV-14: other lists as before', count('rov') > 0 and count('campaign') > 0 and #app:list_items('quest', 'windurst') > 0)
+    end
+    app.settings.filter_mode = ALL
+    check('AV-14: All still has them', count('sandoria') > 0)
+    app.settings.filter_mode = AVAILABLE
+    env.packets({{Type = 0xFFFF}})
+    for i = 0, 2 do check('AV-15: nation not known: ' .. NATIONS[i], count(NATIONS[i]) > 0) end
+end
+
+---------------------------------------------------------------------------------------------------------------------------
 -- the saved numbers and the button
 do
     local env, app = load({settings = {show_uncompletable = true}})

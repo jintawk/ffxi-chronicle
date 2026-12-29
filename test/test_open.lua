@@ -252,6 +252,48 @@ do
 end
 
 ---------------------------------------------------------------------------------------------------------------------------
+-- while the hook is awaited: the page opens once it is there, the last one asked for, unless the window was hidden since
+do
+    local function waiting()
+        local env, app = load({fake = {fail = 'no hook yet', retry_ms = 1000}})
+        env.open('quest', 'sandoria', '84')
+        return env, app
+    end
+    local function hook(env) env.N.opts.fail = nil env.frame(200) env.frame() end
+    local env, app = waiting()
+    check('OPEN-20: no window yet', env.win() == nil and app.view.name == 'home')
+    hook(env)
+    check('OPEN-20: opened when the hook is there', visible(env) and on_guide(app, 'quest', 'sandoria', 84, 'The Crimson Trial')
+        and drawn(env, 'The Crimson Trial'), where(app))
+    check('OPEN-20: remembered as any open', app.settings.active_tab == 'quest' and app.settings.visible_on_load == true)
+    app:home()
+    env.cmd('hide')
+    env.cmd('show')
+    check('OPEN-20: once', app.view.name == 'home', where(app))
+    env, app = waiting()
+    env.open('mission', 'rov', '110')
+    hook(env)
+    check('OPEN-20: a later one replaces it', on_guide(app, 'mission', 'rov', 110, 'Resonance') and #app.stack == 2, where(app))
+    env, app = waiting()
+    env.open('quest', 'atlantis', '84')
+    hook(env)
+    check('OPEN-20: a bad link does not', on_guide(app, 'quest', 'sandoria', 84, 'The Crimson Trial'), where(app))
+    env, app = waiting()
+    env.cmd('hide')
+    hook(env)
+    check('OPEN-20: hide cancels it', not visible(env) and app.view.name == 'home', where(app))
+    env, app = waiting()
+    env.N.opts.fail = nil
+    env.cmd('show')
+    check('OPEN-20: a show that finds the hook opens it', visible(env) and on_guide(app, 'quest', 'sandoria', 84, 'The Crimson Trial'), where(app))
+    env, app = waiting()
+    for _ = 1, 5 do env.frame(200) end
+    env.N.opts.fail = nil
+    env.cmd('show')
+    check('OPEN-20: dropped once Chronicle has given up', visible(env) and app.view.name == 'home', where(app))
+end
+
+---------------------------------------------------------------------------------------------------------------------------
 -- help
 do
     local env = load()

@@ -410,6 +410,38 @@ do
     end
 end
 
+---------------------------------------------------------------------------------------------------------------------------
+-- another screen, or another character, before the page that was to keep its reading place is drawn again
+do
+    local function on_page(more)
+        local env, win, app = load({font = 'Tahoma'}, nil, more)
+        env.frame()
+        env.cmd('open', 'mission', 'cop', '530')
+        env.frame()
+        return env, win, app
+    end
+    local function draws(tag, env, win, act)
+        local ok, why = pcall(function() act() for _ = 1, 3 do env.frame(0.1) end end)
+        check('keep place: ' .. tag .. ': no error', ok, why)
+        check('keep place: ' .. tag .. ': Home is drawn', win.visible and env.app.view.name == 'home' and env.N.layers[2] ~= nil)
+    end
+    local env, win, app = on_page()
+    check('keep place: the page has blocks', win.blocks and #win.blocks > 0)
+    draws('log out and in', env, win, function() env.fire('logout') env.frame() env.fire('login', 'Berrant') end)
+    env, win, app = on_page()
+    draws('hidden, size, home, show', env, win, function() env.cmd('hide') env.cmd('size', '+') env.cmd('home') env.cmd('show') end)
+    env, win, app = on_page()
+    win:scroll_to(900) win:flush()
+    local a = win:anchor()
+    env.cmd('hide') env.cmd('size', '+') env.cmd('show')
+    check('keep place: hidden, size, show: the page keeps it', win:anchor().block == a.block, a.block .. ' ' .. win:anchor().block)
+    -- a kept place on a screen that has no blocks
+    app:home()
+    win.keep_place, win.blocks = true, {0, 10}
+    win:invalidate('content')
+    check('keep place: a screen without blocks', pcall(win.flush, win))
+end
+
 -- a DLL that can say whether a font is installed, and that gives the game font's baseline
 do
     local game = {}

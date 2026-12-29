@@ -515,6 +515,14 @@ local linear_mission_areas = {
 -- Nation ID mapping for packet 0xFFFF
 local nation_map = {[0] = 'sandoria', [1] = 'bastok', [2] = 'windurst'}
 
+-- true for the mission area of a nation that is not the player's; false while the player's is not known
+function data.other_nation(area)
+    local own = nation_map[state.mission.fields['Nation']]
+    if not own or own == area then return false end
+    for _, a in pairs(nation_map) do if a == area then return true end end
+    return false
+end
+
 ---------------------------------------------------------------------------
 -- Bitflag parsing
 ---------------------------------------------------------------------------

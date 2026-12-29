@@ -45,7 +45,7 @@ App.SUBTITLES = {
 App.STATUS_TEXT = {completed = 'COMPLETED', active = 'ACTIVE', ['repeat'] = 'REPEATABLE',
                    not_started = 'NOT STARTED', uncompletable = 'UNCOMPLETABLE'}
 
--- data: core/data; settings: the settings in use (one table, filled again at login); save(): writes it
+-- data: core/data; settings: the settings in use (one table, filled again at login); save(state): writes it
 function App.new(data, settings, save)
     local self = setmetatable({}, App)
     self.data, self.settings, self.save = data, settings, save or function() end
@@ -289,7 +289,9 @@ end
 -- Can this entry be taken up now, as far as Chronicle can tell: the current mission, or an entry not started with the ones before
 -- it done. Only what is known holds it back: a previous entry with no status (its area has not arrived) counts as done. Fame, level
 -- and job are not looked at: the client is never sent the fame. status_of(cat, area) -> id -> status, empty without data.
+-- Another nation's missions cannot be taken up at all.
 function App:available(cat, area, it, status_of)
+    if cat == 'mission' and self.data.other_nation(area) then return false end
     if cat == 'mission' and it.status == 'active' then return true end
     if it.status ~= 'not_started' then return false end
     local prev = self:previous_of(cat, area, it)

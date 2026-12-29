@@ -116,7 +116,7 @@ function common.click(hit, ctx, app)
         -- a tab is its section's home from any depth, so it always lands on that home rather
         -- than on whatever was last open there: one tab, one meaning, everywhere
         app.settings.active_tab = common.CATS[hit.i] or 'mission'
-        app.save()
+        app.save(true)
         if app.view.name ~= 'home' then app:home() end
         ctx.win:scroll_to(0)
         ctx.win:invalidate('all')
