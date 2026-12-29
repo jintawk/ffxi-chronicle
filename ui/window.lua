@@ -222,6 +222,7 @@ function W:flush()
     self.pending = nil
     local d = self.dirty
     local rebuilt = d.chrome or d.content
+    local laid = false
     if d.chrome then
         local b = ops.new()
         local vp, drag_h = self.S.chrome(b, self:ctx())
@@ -251,6 +252,7 @@ function W:flush()
             if anchor and blocks then self.scroll = self:scroll_for(anchor) end
             self:clamp_scroll()
             send(self, L_CONTENT, 1, b)
+            laid = true
         else
             self.content_b, self.content_h, self.blocks = nil, 0, nil
             forget(self, L_CONTENT)
@@ -267,6 +269,8 @@ function W:flush()
     if rebuilt and self.pad_mode then
         self:pad_refind()
         if d.chrome then return self:flush() end
+    elseif laid and self:mouse_refind() and d.chrome then
+        return self:flush()
     end
     if d.pos then
         self.N.layer_pos(L_CHROME, self.x, self.y)
@@ -788,6 +792,26 @@ function W:pad_refind()
     end
     self.cursor_pick = nil
     if c then self:pad_set(c, true) elseif self.cursor then self:pad_set(nil) end
+end
+
+-- The mouse's hover is a hit of the layout before this one: what is under the mouse now is found again, so the hover's frame
+-- goes round the button as it is drawn now. (A Settings button whose value got wider kept the old box until the mouse moved.)
+-- -> true when the hover changed
+function W:mouse_refind()
+    local was, mp = self.hover, self.mouse_px
+    if not (was and was.content and mp) or self.pressed then return false end
+    local lx, ly = mp[1] - self.x, mp[2] - self.y
+    local h = self:hit_at(lx, ly)
+    if h == was then return false end
+    self.hover = h
+    if h and h.content then
+        local m = self.mouse_at
+        if m then m.x, m.y = lx, ly else self.mouse_at = {x = lx, y = ly} end
+    elseif h and not h.resize and not h.sticky then
+        self.dirty.chrome = true
+    end
+    self.dirty.overlay = true
+    return true
 end
 
 -- the pad acts: the cursor shows again (after the mouse had the hover)

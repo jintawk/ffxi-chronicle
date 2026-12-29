@@ -184,6 +184,30 @@ do
         check('rows: drawn in it: ' .. seen[i], (kinds(env).F ~= nil) == (seen[i] ~= 'Game') and (kinds(env).T ~= nil) == (seen[i] == 'Game'))
     end
     check('rows: the fonts this PC has, then the game\'s', table.concat(seen, '|') == 'Tahoma|DejaVu Sans|Game', table.concat(seen, '|'))
+    -- the hover's frame after a click that changed the button's width: round the button as it is drawn now, without a mouse move
+    do
+        local function button(key)
+            for _, h in ipairs(win.content_b.hits) do if h.id == 'set' and h.key == key and not h.step then return h end end
+        end
+        local kit = require('ui/kit')
+        local widths, stale = {}, 0
+        for i = 1, 3 do
+            click(env, win, 'font') env.frame()
+            local h = button('font')
+            widths[h.x1 - h.x0] = true
+            if win.hover ~= h then stale = stale + 1 end
+            local x0, y0 = win:to_win(h.x0, h.y0)
+            local x1, y1 = win:to_win(h.x1, h.y1)
+            local want = require('ui/ops').new()
+            kit.frame(want, x0, y0, x1, y1, kit.C.hover_edge)
+            check('hover: the frame is the button\'s after click ' .. i, win.overlay_b:text_out():find(want:text_out(), 1, true) ~= nil,
+                (want:text_out():gsub('%s', ' ')))
+        end
+        local n = 0
+        for _ in pairs(widths) do n = n + 1 end
+        check('hover: the button changed width between fonts', n > 1)
+        check('hover: it is the new layout\'s hit after every click', stale == 0, stale)
+    end
     check('rows: nothing said about the others', said(env, 'installed') == 0)
     click(env, win, 'font') env.frame()
     for _ = 1, 3 do click(env, win, 'text_size', 1) env.frame() end
