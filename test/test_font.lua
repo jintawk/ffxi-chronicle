@@ -25,7 +25,9 @@ local HAVE = F.fake({Tahoma = F.NARROW, ['DejaVu Sans'] = F.WIDE, ['My Font'] = 
 -- fonts: what this PC has (false: a DLL without system fonts)
 local function load(settings, fonts, more)
     local opts = {settings = settings, fake = {metrics = F.GAME, fonts = fonts == nil and HAVE or fonts or nil}}
-    for k, v in pairs(more or {}) do opts[k] = v end
+    for k, v in pairs(more or {}) do
+        if k == 'fake' then for fk, fv in pairs(v) do opts.fake[fk] = fv end else opts[k] = v end
+    end
     local env = H.load(opts)
     env.packets(H.fixture_packets(530))
     H.feed_roe(env)
@@ -128,7 +130,7 @@ do
             if not x then return nil end
             seen = seen + 1
             local col, s = rest:match('^(%x+)\t(.*)$')
-            return ('F\t#\t%s\t%s\t%s\t0\t%s'):format(x, tonumber(y) + dy, col, s)
+            return ('F\t#\t%s\t%s\t%s\t2\t%s'):format(x, tonumber(y) + dy, col, s)
         end)
         local got = shots[2][k]:gsub('(%f[%w]F\t)%d+(\t)', '%1#%2')
         check('on: only body text differs: ' .. k, got == want)
@@ -138,7 +140,7 @@ do
     ops.set_metrics({moji = F.GAME.moji, title = F.GAME.title, face = 7, dy = -2.5})
     local b = ops.new()
     b:text(10, 20, {255, 255, 255}, 'Caf\195\169\ta') b:text(1.25, 3, {1, 2, 3, 4}, 'x') b:text(0, 0, {0, 0, 0}, '')
-    check('the F command', b:text_out() == 'F\t7\t10\t17.50\tFFFFFFFF\t0\tCafe a\nF\t7\t1.25\t0.50\t01020304\t0\tx', b:text_out())
+    check('the F command', b:text_out() == 'F\t7\t10\t17.50\tFFFFFFFF\t2\tCafe a\nF\t7\t1.25\t0.50\t01020304\t2\tx', b:text_out())
 end
 
 ---------------------------------------------------------------------------------------------------------------------------
@@ -322,7 +324,7 @@ do
     end
     -- the check itself: two texts that overlap, and one outside
     local ops = require('ui/ops')
-    check('layout: self-test', #F.overlaps('F\t9\t0\t0\tFFFFFFFF\t0\tOne long text\nF\t9\t20\t4\tFFFFFFFF\t0\tand another', 900, ops) == 1
+    check('layout: self-test', #F.overlaps('F\t9\t0\t0\tFFFFFFFF\t2\tOne long text\nF\t9\t20\t4\tFFFFFFFF\t2\tand another', 900, ops) == 1
         and #F.overlaps('T\t80\t0\tFFFFFFFF\tOutside', 90, ops) == 1)
 end
 
@@ -406,6 +408,32 @@ do
         env.frame()
         check('text size ' .. v .. ': ' .. want, env.N.fonts[next(env.N.fonts)].size == want)
     end
+end
+
+-- a DLL that can say whether a font is installed, and that gives the game font's baseline
+do
+    local game = {}
+    for k, v in pairs(F.GAME) do game[k] = v end
+    game.base = 12
+    local env, win, app = load(nil, nil, {fake = {font_have = true, metrics = game}})
+    env.frame()
+    app:go('settings', {}, 0)
+    local seen = {}
+    for i = 1, 3 do
+        click(env, win, 'font') env.frame()
+        seen[i] = row('font').value
+    end
+    check('font_have: the same fonts in the same order', table.concat(seen, '|') == 'Tahoma|DejaVu Sans|Game', table.concat(seen, '|'))
+    check('font_have: asked for each font offered, once', env.N.font_asks == 6, env.N.font_asks)
+    local names = {}
+    for _, o in ipairs(env.N.font_opens) do names[#names + 1] = o.name end
+    check('font_have: only the fonts drawn in were opened', table.concat(names, '|') == 'Tahoma|DejaVu Sans', table.concat(names, '|'))
+    click(env, win, 'font') env.frame()
+    local m, f = require('ui/ops').metrics(), require('core/nui').view.f
+    local asc = (math.floor(14 * f + 0.5) - 1) / f
+    check('base: the baseline the DLL gives is used', m.face ~= nil and near(m.dy, 12 - asc), m.dy)
+    check('style: added, as the game\'s text is', (env.N.layers[2].text .. env.N.layers[3].text):find('\nF\t%d+\t[^\t]+\t[^\t]+\t%x+\t2\t') ~= nil)
+    never_in_input('font_have', env)
 end
 
 os.execute = execute

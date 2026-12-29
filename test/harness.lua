@@ -96,6 +96,13 @@ function H.fake_native(opts)
             N.fonts[h] = {font = o, size = size}
             return h, metrics_of(N.fonts[h])
         end
+        -- a newer DLL also answers without opening one. N.font_asks: how often it was asked
+        if opts.font_have then
+            function N.font_have(name)
+                N.font_asks = (N.font_asks or 0) + 1
+                return opts.fonts[tostring(name):lower()] ~= nil
+            end
+        end
         function N.font_metrics(h)
             if not N.fonts[h] then return nil, 'font_metrics: no such font' end
             return metrics_of(N.fonts[h])

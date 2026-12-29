@@ -51,7 +51,7 @@ function F.boxes(text, ops)
     local out = {}
     for l in text:gmatch('[^\n]+') do
         local x, y, s = l:match('^T\t([%-%d%.]+)\t([%-%d%.]+)\t%x+\t(.*)$')
-        if not x then x, y, s = l:match('^F\t%d+\t([%-%d%.]+)\t([%-%d%.]+)\t%x+\t0\t(.*)$') end
+        if not x then x, y, s = l:match('^F\t%d+\t([%-%d%.]+)\t([%-%d%.]+)\t%x+\t%d\t(.*)$') end
         if x then
             out[#out + 1] = {x0 = tonumber(x), y = tonumber(y), x1 = tonumber(x) + ops.text_w(s), h = 16, s = s}
         else

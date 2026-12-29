@@ -18,7 +18,8 @@ local font = {}
 font.GAME = 'game'
 font.OFFER = {'Tahoma', 'Verdana', 'Segoe UI', 'Arial', 'DejaVu Sans', 'Liberation Sans'}
 font.MIN, font.MAX, font.DEFAULT = 12, 15, 14           -- Text size: a line of any of them fits the 18 px rows
--- The game font's baseline: under a text's y, the top of its 16 px cell, the capitals fill rows 3 to 13 and rest on this
+-- The game font's baseline, when the DLL's metrics() does not give it (base): under a text's y, the top of its 16 px cell,
+-- the capitals fill rows 3 to 13 and rest on this
 font.BASE = 14
 
 local cur = nil                 -- {h, name, size}
@@ -65,8 +66,13 @@ function font.next(N, size)
     for i = at + 1, #font.OFFER do
         local n = font.OFFER[i]
         if not absent[n] then
-            local ok, h = pcall(N.font, n, size)
-            if ok and h then return n end               -- open now, and font.use gets the same handle
+            local ok, h
+            if type(N.font_have) == 'function' then     -- asks without opening it
+                ok, h = pcall(N.font_have, n)
+            else
+                ok, h = pcall(N.font, n, size)          -- open now, and font.use gets the same handle
+            end
+            if ok and h then return n end
             absent[n] = true
         end
     end
@@ -82,7 +88,7 @@ function font.metrics(N, game)
     local moji = {}
     for i = 1, 96 do moji[i] = math.floor(m.adv[i] * 256 + 0.5) / 256 end
     return {moji = moji, title = game.title, wtitle = game.wtitle, from_game = game.from_game, title_font = game.title_font,
-            system = true, face = cur.h, dy = font.BASE - m.ascent}
+            system = true, face = cur.h, dy = (tonumber(game.base) or font.BASE) - m.ascent}
 end
 
 return font

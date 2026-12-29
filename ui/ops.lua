@@ -319,7 +319,7 @@ function B:text(x, y, col, s)
         if face then
             y = y + M.dy
             o[#o + 1] = 'F\t' .. face .. '\t' .. (x % 1 == 0 and x or num(x)) .. '\t' .. (y % 1 == 0 and y or num(y)) .. '\t' .. hex(col)
-                .. '\t0\t' .. s
+                .. '\t2\t' .. s          -- style 2: added to what is under it, as the game's own text is
             return
         end
         o[#o + 1] = 'T\t' .. (x % 1 == 0 and x or num(x)) .. '\t' .. (y % 1 == 0 and y or num(y)) .. '\t' .. hex(col) .. '\t' .. s
