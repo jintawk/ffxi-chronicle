@@ -242,7 +242,7 @@ local function place_window()
     if p then
         win.w, win.h = Window.clamp_size(p.w, p.h, sw, sh)
         win.x = math.max(0, math.min(p.x, sw - 60))
-        win.y = math.max(0, math.min(p.y, sh - 40))
+        win.y = math.max(Window.TOP, math.min(p.y, sh - 40))
     end
 end
 

@@ -52,6 +52,7 @@ W.__index = W
 local WHEEL = 54                -- px per wheel notch (three lines)
 local DRAG_THRESHOLD = 5
 local MIN_W, MIN_H = 480, 360
+local TOP = 4               -- the frame's title stands out above its upper edge by this much: the window is kept this far down
 local COLLAPSED_H = 46
 
 local L_CHROME, L_CONTENT, L_OVERLAY, L_POPUP = 1, 2, 3, 4
@@ -62,6 +63,7 @@ local RELEASE = {[2] = 1, [5] = 4, [8] = 7}
 
 W.SKIP_SAME = true          -- false: every flush sends its layers, changed or not
 W.RESIZE_S = 0.1            -- the content's re-layout while resizing, at most this often (0: every frame)
+W.TOP = TOP
 W.COALESCE = true           -- false: drags and wheel notches apply inside their mouse event
 W.BANDS = true              -- false: hit_at scans every content hit
 local BAND = 32
@@ -114,7 +116,7 @@ function W:set_screen_size(sw, sh)
     self.screen_w, self.screen_h = sw, sh
     self.w, self.h = W.clamp_size(self.w, self.h, sw, sh)
     self.x = math.max(0, math.min(self.x, sw - 60))
-    self.y = math.max(0, math.min(self.y, sh - 40))
+    self.y = math.max(TOP, math.min(self.y, sh - 40))
     self:invalidate('all')
 end
 
@@ -480,7 +482,7 @@ function W:mouse(t, x, y, delta, blocked)
             if not d.moving and (x - d.sx) ^ 2 + (y - d.sy) ^ 2 >= DRAG_THRESHOLD ^ 2 then d.moving = true end
             if d.moving then
                 local nx = math.max(-self.w + 60, math.min(d.vx + x - d.sx, self.screen_w - 60))
-                local ny = math.max(0, math.min(d.vy + y - d.sy, self.screen_h - 30))
+                local ny = math.max(TOP, math.min(d.vy + y - d.sy, self.screen_h - 30))
                 if W.COALESCE then
                     self.want_x, self.want_y = nx, ny       -- W:tick applies the last one, once a frame
                 else
