@@ -672,6 +672,133 @@ do
     for tab = 1, 3 do check('back in the game\'s font: as before, tab ' .. tab, draw(640, tab):text_out() == before[tab]) end
 end
 
+-- D.inline and fields take a plain run at a time. Against the walk one character at a time they replaced (kept here only): every page,
+-- and strings no page has, a mark or an escape cut off at the end among them, decode to the same.
+do
+    local function upvalue(f, name)
+        for i = 1, 60 do
+            local n, v = debug.getupvalue(f, i)
+            if n == name then return v, i end
+            if not n then return nil end
+        end
+    end
+    local KIND, unesc = upvalue(D.inline, 'KIND'), upvalue(D.inline, 'unesc')
+    local function old_fields(s)
+        local out, cur, i = {}, {}, 1
+        while i <= #s do
+            local ch = s:sub(i, i)
+            if ch == '\\' then cur[#cur + 1] = s:sub(i, i + 1) i = i + 2
+            elseif ch == '|' then out[#out + 1] = table.concat(cur) cur = {} i = i + 1
+            else cur[#cur + 1] = ch i = i + 1 end
+        end
+        out[#out + 1] = table.concat(cur)
+        return out
+    end
+    local function old_inline(s)
+        local spans, buf = {}, {}
+        local bold, ital = false, false
+        local function style(t)
+            if bold then t.b = true end
+            if ital then t.i = true end
+            return t
+        end
+        local function flush()
+            if #buf > 0 then spans[#spans + 1] = style({t = 'text', s = table.concat(buf)}) buf = {} end
+        end
+        local i = 1
+        while i <= #s do
+            local ch = s:sub(i, i)
+            if ch == '\\' then
+                buf[#buf + 1] = s:sub(i + 1, i + 1) i = i + 2
+            elseif s:sub(i, i + 1) == '**' then
+                flush() bold = not bold i = i + 2
+            elseif s:sub(i, i + 1) == '__' then
+                flush() ital = not ital i = i + 2
+            elseif ch == '{' then
+                local j = i + 1
+                while j <= #s and s:sub(j, j) ~= '}' do j = j + (s:sub(j, j) == '\\' and 2 or 1) end
+                local body = s:sub(i + 1, j - 1)
+                flush()
+                if body == 'br' then spans[#spans + 1] = {t = 'br'}
+                elseif body == 'R' then spans[#spans + 1] = {t = 'tag', s = 'Rare'}
+                elseif body == 'E' then spans[#spans + 1] = {t = 'tag', s = 'Ex'}
+                elseif body == '@k' then spans[#spans + 1] = {t = 'icon', icon = 'ki', label = 'Key Item'}
+                elseif body:sub(1, 3) == '@i:' then
+                    local f = old_fields(body:sub(4))
+                    spans[#spans + 1] = {t = 'icon', icon = 'item', name = unesc(f[1]), id = tonumber(f[2])}
+                elseif body:sub(1, 1) == '@' then
+                    local f = old_fields(body:sub(4))
+                    spans[#spans + 1] = {t = 'icon', icon = body:sub(2, 2) == 'a' and 'aggro' or 'img',
+                                         label = unesc(f[1]), hint = f[2] and unesc(f[2]) or nil}
+                elseif body:sub(1, 2) == 'c=' then
+                    local c, txt = body:match('^c=([^:]+):(.*)$')
+                    spans[#spans + 1] = style({t = 'text', s = unesc(txt or ''), color = c})
+                else
+                    local code, rest = body:match('^(%a):(.*)$')
+                    local f = old_fields(rest or '')
+                    local text = unesc(f[1])
+                    local to = (f[2] and f[2] ~= '') and unesc(f[2]) or text
+                    local kind = KIND[code] or 'page'
+                    local sp = style({t = 'link', s = text, to = to, kind = kind})
+                    if f[3] then
+                        if kind == 'item' then sp.id = tonumber(f[3]) else sp.name = unesc(f[3]) end
+                    end
+                    spans[#spans + 1] = sp
+                end
+                i = j + 1
+            else
+                buf[#buf + 1] = ch i = i + 1
+            end
+        end
+        flush()
+        local out = {}
+        for _, sp in ipairs(spans) do
+            if sp.t == 'text' and not sp.color and sp.s:find('%(%u%-%d%d?%)') then
+                local pos = 1
+                for a, e in function() return sp.s:find('%(%u%-%d%d?%)', pos) end do
+                    if a > pos then local t = {} for k, v in pairs(sp) do t[k] = v end t.s = sp.s:sub(pos, a - 1) out[#out + 1] = t end
+                    out[#out + 1] = {t = 'coord', s = sp.s:sub(a, e)}
+                    pos = e + 1
+                end
+                if pos <= #sp.s then local t = {} for k, v in pairs(sp) do t[k] = v end t.s = sp.s:sub(pos) out[#out + 1] = t end
+            else
+                out[#out + 1] = sp
+            end
+        end
+        return out
+    end
+
+    local function same(a, b)
+        if type(a) ~= 'table' or type(b) ~= 'table' then return a == b end
+        for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+        for k in pairs(b) do if a[k] == nil then return false end end
+        return true
+    end
+    local new_fields, at = upvalue(D.decode, 'fields')
+    local new_inline = D.inline
+    check('decode: the parts under test are found', KIND and unesc and new_fields and true)
+    local n, bad = 0, {}
+    for key, path in pairs(dofile('pages/index.lua')) do
+        local page = dofile(path)
+        local new = D.decode(page)
+        D.inline = old_inline
+        debug.setupvalue(D.decode, at, old_fields)
+        local old = D.decode(page)
+        D.inline = new_inline
+        debug.setupvalue(D.decode, at, new_fields)
+        n = n + 1
+        if not same(new, old) then bad[#bad + 1] = key end
+    end
+    check('decode: every page as the character walk decodes it', n > 1900 and #bad == 0, #bad .. ' of ' .. n .. ' ' .. tostring(bad[1]))
+    local EDGE = {'', '{', '}', '{}', '{a', 'a{', 'a}b', '\\', 'a\\', '\\{a}', '{p:x\\', '{p:x\\}', '{p:x\\}}', '{p:x\\\\}', '{p:a\\|b|c}', '{p:a|b\\|c}',
+        '{p:a||c}', '{p:|}', '{i:Fire Crystal|Fire Crystal|4096}', '{c=red:a\\}b}', '{@i:a|1}', '{@a:x|y}', '{@k}', '{br}{R}{E}', '*', '**', '***', '****', 'a*b',
+        '_', '__', '___', 'a_b', '__a__b', '**a__b**c__', 'x **b** _y_ (H-8) z', '(H-8)(I-10)', 'a|b', '|', '\\|', 'tab\there', 'a\0b{p:c\0d}'}
+    for _, s in ipairs(EDGE) do
+        check(('decode: inline %q'):format(s), same(new_inline(s), old_inline(s)))
+        check(('decode: fields %q'):format(s), same(new_fields(s), old_fields(s)))
+    end
+end
+
 print(('  decoded page: %.0f KB of heap (markup %d KB)'):format(heap1 - heap0, #mk.body / 1024))
 check('decoded page under 400 KB of heap', heap1 - heap0 < 400, heap1 - heap0)
 print(('test_doc: %d passed, %d failed'):format(pass, fail))

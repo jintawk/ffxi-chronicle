@@ -5,6 +5,8 @@
         most recently advanced first; a click opens the entry; an entry without step data is the name line alone
       - the area list: a "Next:" line and the count under an active row with a next step, and only there
       - nothing on either goes past the width, at 480 and 620, whatever the number of steps
+      - a burst of changes redraws once, in the next prerender; a hidden window lays nothing out
+      - core/data.lua get_summary: the kept totals are the ones a fresh count gives, after every kind of change
       - core/progress.lua summary: the path's row on a page with paths, dropped when the log moves; kit.seg_w
 
         cd addons/chronicle && "/c/Program Files (x86)/Lua/5.1/lua.exe" test/test_progress_lists.lua
@@ -204,6 +206,109 @@ check('the log moving drops it', progress.summary('mission|cop|530') ~= s1)
 check('no mapping: nil', progress.summary('quest|bastok|999999') == nil)
 check('code from the page title', progress.code('mission|cop|530') == 'CoP 5-3', progress.code('mission|cop|530'))
 check('no code outside the numbered series', progress.code('quest|bastok|0') == nil)
+
+---------------------------------------------------------------------------
+-- step progress redraws once a frame
+---------------------------------------------------------------------------
+
+do
+    -- 0x055 as the server sends it: table t, every key item held or none
+    local function p055(t, held)
+        return ('\0'):rep(4) .. (held and '\255' or '\0'):rep(64) .. ('\0'):rep(64) .. string.char(t, 0) .. '\0\0'
+    end
+    local calls, real = 0, progress.on_change
+    progress.on_change = function() calls = calls + 1 return real() end
+    -- the layouts of eight 0x055 (many key items each), in their handlers and in the frame after
+    local function burst(held)
+        calls = 0
+        local n0 = win.stats.layouts
+        for t = 0, 7 do env.fire('incoming chunk', 0x055, p055(t, held)) end
+        local n1 = win.stats.layouts
+        env.frame()
+        local n2 = win.stats.layouts
+        env.frame()
+        return n1 - n0, n2 - n1, win.stats.layouts - n2
+    end
+    tab('mission')
+    env.frame()
+    local at = {
+        {'Home', function() tab('mission') end},
+        {'an area list', function() app:area_list('mission', 'cop') end},
+        {'a guide', function() app:entry('mission', 'cop', 'Three Paths', 530) end},
+    }
+    burst(false)                        -- the first of each table is the login snapshot
+    local held = true
+    for _, v in ipairs(at) do
+        v[2]()
+        env.frame()
+        local inside, next_frame, after = burst(held)
+        held = not held
+        check(v[1] .. ': the burst has many changes', calls > 8, calls)
+        check(v[1] .. ': no layout in the packet handler, one in the next frame', inside == 0 and next_frame == 1 and after == 0,
+            inside .. ' ' .. next_frame .. ' ' .. after)
+        local drawn = N.layers[2].text
+        redraw()
+        check(v[1] .. ': it is up to date', N.layers[2].text == drawn)
+    end
+    tab('mission')
+    env.cmd('hide')
+    local inside, next_frame = burst(held)
+    check('hidden: no layout', calls > 8 and inside == 0 and next_frame == 0, calls .. ' ' .. inside .. ' ' .. next_frame)
+    env.cmd('show')
+    progress.on_change = real
+end
+
+---------------------------------------------------------------------------
+-- core/data.lua get_summary: kept between changes
+---------------------------------------------------------------------------
+
+do
+    local data = app.data
+    local function dump(v)
+        if type(v) ~= 'table' then return tostring(v) end
+        local ks, out = {}, {}
+        for k in pairs(v) do ks[#ks + 1] = k end
+        table.sort(ks, function(a, b) return tostring(a) < tostring(b) end)
+        for i, k in ipairs(ks) do out[i] = tostring(k) .. '=' .. dump(v[k]) end
+        return '{' .. table.concat(out, ',') .. '}'
+    end
+    -- get_type_summary counts afresh every time
+    local function fresh()
+        local q, m = data.get_type_summary('quest'), data.get_type_summary('mission')
+        return dump({quest = q, mission = m, total_completed = q.completed + m.completed, total = q.total + m.total,
+                     total_uncompletable = q.uncompletable + m.uncompletable, loaded = data.is_loaded()})
+    end
+    local moved, last = 0, dump(data.get_summary())
+    local function same(what)
+        local now = dump(data.get_summary())
+        check('kept totals: ' .. what, now == fresh())
+        if now ~= last then moved = moved + 1 end
+        last = now
+    end
+    check('kept totals: the same table until something changes', data.get_summary() == data.get_summary())
+    env.fire('logout') same('logout')
+    env.fire('login', 'Berrant') same('login')
+    for _, p in ipairs(H.fixture_packets(530)) do data.parse_packet(p) same(('0x056 page 0x%04X'):format(p.Type)) end
+    check('kept totals: the pages moved them', moved > 25, moved)
+    for nation = 0, 2 do
+        local p = H.fixture_packets(530)
+        p = p[#p]
+        p.Nation = nation
+        data.parse_packet(p)
+        same('nation ' .. nation)
+    end
+    env.fire('zone change', 230) same('zone change')
+    for _ = 1, 2 do app.prefs.change('show_uncompletable') same('uncompletable quests shown or not') end
+    env.fire('login', 'Aldreth') same('another character')
+    -- what draws them leaves them alone
+    data.get_summary()
+    env.cmd('show')
+    for _, uc in ipairs({true, false}) do
+        app.settings.show_uncompletable = uc
+        tab('mission') tab('quest') app:area_list('quest', 'jeuno') app:go('settings') env.cmd('q') env.cmd('m')
+    end
+    check('kept totals: not changed by the screens', dump(data.get_summary()) == fresh())
+end
 
 if SELFTEST then
     -- the width check must see a segment run past the row

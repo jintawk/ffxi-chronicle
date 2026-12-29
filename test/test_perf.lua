@@ -186,10 +186,10 @@ do
     local worst = 0
     for _, p in ipairs({A52, C530, J130}) do
         open(p) win:scroll_to(520) win:flush() frame()
-        chunk(0x055, pkt)       -- a page with pictures: the first one after a scroll may swap pictures for the new view (a real change)
+        chunk(0x055, pkt) frame()       -- a page with pictures: the first one after a scroll may swap pictures for the new view (a real change)
         local m0, s0 = pages.stats.misses, sent[2]
         for _, ev in ipairs({
-            {'0x055', function() chunk(0x055, pkt) end},
+            {'0x055', function() chunk(0x055, pkt) frame() end},     -- its redraw comes in the next prerender
             {'add item', function() env.fire('add item') env.run_scheduled() end},
             {'refresh', function() env.cmd('refresh') end},
         }) do
@@ -237,7 +237,7 @@ do
         while y < (win.content_h or 0) do
             y = y + 300
             win:scroll_to(y) win:flush() frame()
-            chunk(0x055, pkt)
+            chunk(0x055, pkt) frame()
             steps = steps + 1
             local kept = win.content_b:text_out()
             if pages.MEMO then
@@ -558,6 +558,7 @@ do
                 frame()
             end
             rec(function() chunk(0x055, pkt) end)
+            rec(frame)
             for _ = 1, 30 do frame() end
             rec(function() env.fire('add item') env.run_scheduled() end)
             for _ = 1, 30 do frame() end

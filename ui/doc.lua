@@ -66,7 +66,10 @@ local function fields(s)
         local ch = s:sub(i, i)
         if ch == '\\' then cur[#cur + 1] = s:sub(i, i + 1) i = i + 2
         elseif ch == '|' then out[#out + 1] = table.concat(cur) cur = {} i = i + 1
-        else cur[#cur + 1] = ch i = i + 1 end
+        else
+            local e = s:find('[\\|]', i) or #s + 1        -- the plain run up to the next mark
+            cur[#cur + 1] = s:sub(i, e - 1) i = e
+        end
     end
     out[#out + 1] = table.concat(cur)
     return out
@@ -93,8 +96,8 @@ function D.inline(s)
         elseif s:sub(i, i + 1) == '__' then
             flush() ital = not ital i = i + 2
         elseif ch == '{' then
-            local j = i + 1
-            while j <= #s and s:sub(j, j) ~= '}' do j = j + (s:sub(j, j) == '\\' and 2 or 1) end
+            local j = s:find('[\\}]', i + 1) or #s + 1
+            while s:sub(j, j) == '\\' do j = s:find('[\\}]', j + 2) or #s + 1 end
             local body = s:sub(i + 1, j - 1)
             flush()
             if body == 'br' then spans[#spans + 1] = {t = 'br'}
@@ -125,7 +128,8 @@ function D.inline(s)
             end
             i = j + 1
         else
-            buf[#buf + 1] = ch i = i + 1
+            local e = s:find('[\\{%*_]', i + 1) or #s + 1     -- the plain run up to the next mark
+            buf[#buf + 1] = s:sub(i, e - 1) i = e
         end
     end
     flush()

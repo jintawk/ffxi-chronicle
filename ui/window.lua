@@ -644,7 +644,7 @@ function W:press(t, x, y, lx, ly, over, h)
 end
 
 -- once a frame: a pending resize (re-lays the content out only on a new width, at most every W.RESIZE_S while the grip moves), the
--- drag the mouse moves recorded, wheel notches after the first of the frame, the caret
+-- drag the mouse moves recorded, what waits for this frame (pending: wheel notches after the first, step progress), the caret
 function W:tick(now)
     now = now or os.clock()
     self.moved = false

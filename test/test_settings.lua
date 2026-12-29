@@ -167,6 +167,52 @@ do
 end
 
 ---------------------------------------------------------------------------------------------------------------------------
+-- the window's place (core/places.lua): the same two, and the places of other screens stay in the file
+do
+    local d = fresh()
+    local path = d .. 'data/places_berrant.lua'
+    local PLACES = 'return {["3840x2160"] = {x = 11, y = 22, w = 633, h = 744}, ["2560x1440"] = {x = 5, y = 6, w = 500, h = 600}}'
+    write(path, PLACES)
+    package.loaded['core/places'] = nil
+    local places = require('core/places')
+    local at = {x = 1, y = 2, w = 500, h = 600}
+    local p, why = locked('places_berrant.lua', function() return places.load(d, 'berrant', 3840, 2160) end)
+    check('places, locked: none, and why', p == nil and why == 'data/places_berrant.lua (Permission denied)', why)
+    check('places, locked: not saved over, also once it can be opened', places.save(d, 'berrant', 3840, 2160, at) == false and slurp(path) == PLACES)
+    check('places, locked: another character saves', places.save(d, 'aldreth', 3840, 2160, at) == true)
+    p, why = places.load(d, 'berrant', 3840, 2160)
+    check('places, locked: read once it can be opened', p and p.x == 11 and why == nil, why)
+    check('places: then saved, the other screen kept', places.save(d, 'berrant', 3840, 2160, at) == true
+        and places.load(d, 'berrant', 3840, 2160).x == 1 and places.load(d, 'berrant', 2560, 1440).x == 5)
+    write(path, PLACES)
+    check('places, locked at the save only: not saved over',
+        locked('places_berrant.lua', function() return places.save(d, 'berrant', 3840, 2160, at) end) == false and slurp(path) == PLACES)
+    p, why = places.load(d, 'cobalt', 3840, 2160)
+    check('places: no file is no fault', p == nil and why == nil, why)
+    write(d .. 'data/places.lua', 'return {["cobalt"] = {["2560x1440"] = {x = 7, y = 8, w = 500, h = 600}}}')
+    p, why = locked('data/places.lua', function() return places.load(d, 'cobalt', 3840, 2160) end)
+    check('places, locked: the old shared file, named, no file made', p == nil and why == 'data/places.lua (Permission denied)'
+        and places.save(d, 'cobalt', 3840, 2160, at) == false and slurp(d .. 'data/places_cobalt.lua') == nil, why)
+
+    -- in the addon
+    local env = locked('places_berrant.lua', function()
+        local e = load(d)
+        e.cmd('show')
+        return e
+    end)
+    check('places, locked: said so', said(env, 'data/places_berrant.lua (Permission denied) unreadable, the window place is not saved'))
+    check('places, locked: the default place', env.win() and env.win().x == 200, env.win() and env.win().x)
+    env.fire('logout')
+    check('places, locked: logout leaves the file alone', slurp(path) == PLACES)
+    env.fire('login', 'Berrant')
+    check('places, locked: the next login reads it', env.win().x == 11 and env.win().y == 22, env.win().x)
+    windower = nil                      -- the store by itself again
+
+    write(path, string.dump(loadstring(PLACES)))
+    check('places, compiled Lua: refused', places.load(d, 'berrant', 3840, 2160) == nil)
+end
+
+---------------------------------------------------------------------------------------------------------------------------
 -- the one-time import of data/settings.xml
 local XML = [[
 <?xml version="1.1" ?>

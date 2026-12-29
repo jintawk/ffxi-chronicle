@@ -490,16 +490,59 @@ end
 -- states
 ---------------------------------------------------------------------------
 
+-- What a mapping's matchers can match: {[type] = {[id] = true}}, or true for every one of that type. An observation outside it
+-- cannot change a step, so observations() leaves it out: with every key item held, most of them are.
+-- Wider than wants_of (what is kept): known, a group's start and the item a step counts are in it too.
+local ID_OF = {ki = 'id', ki_have = 'id', item = 'id', event = 'event', zonein = 'event'}
+local uses = setmetatable({}, {__mode = 'k'})      -- mapping -> that, made once
+local function uses_of(m)
+    local u = uses[m]
+    if u then return u end
+    u = {}
+    local function add(t, id)
+        if id == nil then u[t] = true
+        elseif u[t] ~= true then
+            u[t] = u[t] or {}
+            u[t][id] = true
+        end
+    end
+    local function all(list)
+        for _, x in ipairs(list or {}) do add(x.t, ID_OF[x.t] and x[ID_OF[x.t]]) end
+    end
+    all(m.known)
+    for _, g in pairs(m.groups or {}) do all(g.start) end
+    for _, s in ipairs(m.steps) do
+        all(s.done)
+        all(s.reach)
+        if s.count then add('item', s.count.item) end
+    end
+    uses[m] = u
+    return u
+end
+
+P.FILTER = true         -- false: every observation goes to the engine (test/test_steps.lua compares the two)
+local function used(u, t, id)
+    if not P.FILTER then return true end
+    return u[t] == true or (u[t] ~= nil and u[t][id] == true)
+end
+
 -- the observations one entry is judged on: the kept ones, then the login snapshot
 local function observations(key, m)
-    local list = {}
+    local list, u = {}, uses_of(m)
     for _, o in ipairs(obs) do
         if (o.t == 'quest' and o.key ~= key) or (o.t == 'mission' and not (lines_of[key] or {})[o.line])
             or (o.t == 'word' and not word_of[key]) then
             -- another entry's quest bits, a line or the word this mapping does not use
+        elseif (ID_OF[o.t] or o.t == 'chat') and not used(u, o.t, o[ID_OF[o.t]]) then
+            -- a key item, item, event or chat line no matcher names
         else list[#list + 1] = o end
     end
-    for id, has in pairs(ki_have) do list[#list + 1] = {t = 'ki_have', id = id, have = has, snap = true} end
+    local kis = {}
+    for id in pairs(P.FILTER and u.ki_have ~= true and (u.ki_have or {}) or ki_have) do
+        if ki_have[id] ~= nil then kis[#kis + 1] = id end
+    end
+    table.sort(kis)
+    for _, id in ipairs(kis) do list[#list + 1] = {t = 'ki_have', id = id, have = ki_have[id], snap = true} end
     local q = quest_seen[key]
     if q then list[#list + 1] = {t = 'quest', current = q.current, completed = q.completed, snap = true} end
     -- mission lines: the current value, and each completed id as a value the line has been at

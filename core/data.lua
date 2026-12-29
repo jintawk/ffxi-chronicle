@@ -15,6 +15,8 @@ local state = {
     character = nil,
 }
 
+local summary = nil         -- data.get_summary's table, dropped wherever the state above changes
+
 -- Unknown IDs encountered at runtime (dedup table)
 local unknown_ids = {}
 
@@ -178,6 +180,7 @@ end
 local show_uncompletable = false
 
 function data.set_show_uncompletable(val)
+    summary = nil
     show_uncompletable = val
 end
 
@@ -563,6 +566,7 @@ end
 
 function data.parse_packet(p)
     if not p or not p.Type then return end
+    summary = nil
 
     if debug_enabled then
         windower.add_to_chat(207, string.format('[Chronicle Debug] Packet sub-type: 0x%04X', p.Type))
@@ -1017,11 +1021,12 @@ function data.get_type_summary(cat)
     }
 end
 
--- Get overall summary (quests and missions)
+-- Get overall summary (quests and missions). Kept until the data changes, so callers must not change the table.
 function data.get_summary()
+    if summary then return summary end
     local quests = data.get_type_summary('quest')
     local missions = data.get_type_summary('mission')
-    return {
+    summary = {
         quest = quests,
         mission = missions,
         total_completed = quests.completed + missions.completed,
@@ -1029,6 +1034,7 @@ function data.get_summary()
         total_uncompletable = (quests.uncompletable or 0) + (missions.uncompletable or 0),
         loaded = state.loaded,
     }
+    return summary
 end
 
 ---------------------------------------------------------------------------
@@ -1120,6 +1126,7 @@ end
 ---------------------------------------------------------------------------
 
 function data.on_zone_change()
+    summary = nil
     -- Data will arrive via packets shortly after zone change
     if debug_enabled then
         windower.add_to_chat(207, '[Chronicle Debug] Zone change detected, awaiting packet data...')
@@ -1127,6 +1134,7 @@ function data.on_zone_change()
 end
 
 function data.on_login(name)
+    summary = nil
     state.character = name
     if debug_enabled then
         windower.add_to_chat(207, '[Chronicle Debug] Login: ' .. tostring(name))
@@ -1135,6 +1143,7 @@ end
 
 function data.on_logout()
     -- Clear all state on logout
+    summary = nil
     state.quest = {completed = {}, current = {}}
     state.mission = {completed = {}, current = {}, fields = {}}
     state.loaded = false

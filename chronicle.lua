@@ -243,7 +243,9 @@ end
 
 local function place_window()
     local sw, sh = nui.screen()
-    local p = char_name() and places.load(HERE, char_name(), sw, sh)
+    local p, why
+    if char_name() then p, why = places.load(HERE, char_name(), sw, sh) end
+    if why then say(why .. ' unreadable, the window place is not saved', 167) end
     win:set_screen_size(sw, sh)
     win:resend()            -- a new screen or scale: every layer sent again, as before the identical-text skip (ui/window.lua)
     if p then
@@ -1124,10 +1126,11 @@ local function refresh()
     end
 end
 
--- what shows step progress (a page, Home, an area list) redraws when a step's evidence arrives
+-- what shows step progress (a page, Home, an area list) redraws when a step's evidence arrives: once, in the next prerender
+-- (win.pending, ui/window.lua tick), because one packet can bring many changes and the game waits for its handler
 progress.on_change = function()
     local v = app.view.name
-    if win and win.visible and (v == 'guide' or v == 'home' or v == 'area') then win:invalidate('all') win:flush() end
+    if win and win.visible and (v == 'guide' or v == 'home' or v == 'area') then win:invalidate('all') win.pending = true end
 end
 
 windower.register_event('incoming chunk', function(id, original)
@@ -1151,7 +1154,7 @@ windower.register_event('incoming chunk', function(id, original)
     if id == 0x055 then
         progress.on_0x055(original)
         app:requirements_changed()
-        if win and win.visible and app.view.name == 'guide' then win:invalidate('content') win:flush() end
+        if win and win.visible and app.view.name == 'guide' then win:invalidate('content') win.pending = true end
         return
     end
     if id ~= 0x056 then return end

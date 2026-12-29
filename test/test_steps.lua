@@ -25,6 +25,8 @@
                 A reward item gained alone never completes the entry, and on a quest that is not repeatable every
                 step seen plus a quest-log snapshot saying not completed does not complete it either (the log wins)
       loader    core/progress.lua's own loader (P.init, P.for_page) loads the entry
+    Then core/progress.lua's filter: every mapping in several made-up states reads the same with the observations no matcher
+    names left out and with all of them (P.FILTER = false).
 
     --selftest injects one fault per check into an in-memory copy of the first mapping (and of the index) and requires
     each to be caught, while the clean copy raises none of them.
@@ -827,6 +829,115 @@ local function gate()
     end
 end
 
+-- a value as text, keys sorted
+local function dump(v)
+    if type(v) ~= 'table' then return tostring(v) end
+    local ks, out = {}, {}
+    for k in pairs(v) do ks[#ks + 1] = k end
+    table.sort(ks, function(a, b) return tostring(a) < tostring(b) end)
+    for i, k in ipairs(ks) do out[i] = tostring(k) .. '=' .. dump(v[k]) end
+    return '{' .. table.concat(out, ',') .. '}'
+end
+
+-- observations() leaves out what no matcher of the mapping names. For every mapping and a few seeded states, the page and the
+-- list's summary are the same as with every observation given to the engine. A state: half of the mapping's own matchers seen, in
+-- any order, among others' ; half of the key items held; every quest's status, every mission line and the CoP word made up.
+local FILTER_SEEDS = 4
+local function filter_gate()
+    local index = dofile('progress/index.lua')
+    local keys, own, every, ids, types = sorted_keys(index), {}, {}, {}, {}
+    for _, key in ipairs(keys) do
+        local m, list = load_mapping(map_path(key)), {}
+        local function add(l) for _, x in ipairs(l or {}) do list[#list + 1] = x every[#every + 1] = x types[x.t] = 0 end end
+        add(m.known)
+        for _, g in pairs(m.groups or {}) do add(g.start) end
+        for _, s in ipairs(m.steps) do
+            add(s.done)
+            add(s.reach)
+            if s.count then add({{t = 'item', id = s.count.item, gained = true}}) end
+        end
+        own[key] = list
+        local cat, area, id = key:match('^(%a+)|([%w_]+)|(%d+)$')
+        ids[cat .. '|' .. area] = ids[cat .. '|' .. area] or {}
+        table.insert(ids[cat .. '|' .. area], tonumber(id))
+    end
+    local rnd = math.random
+    local function observed(x)          -- what the matcher would see; nil for what comes from a snapshot
+        if x.t == 'ki' then return {t = 'ki', id = x.id, gained = rnd(4) > 1}
+        elseif x.t == 'item' then return {t = 'item', id = x.id, delta = rnd(4) > 1 and (x.lost and -1 or 1) or (x.lost and 1 or -1)}
+        elseif x.t == 'event' then return {t = 'event', zone = x.zone, event = x.event, p = x.p}
+        elseif x.t == 'zonein' then return {t = 'zonein', zone = x.zone, event = x.event}
+        elseif x.t == 'chat' then return {t = 'chat', text = sample(x.re:lower())} end
+    end
+    local compared, different, moved = 0, {}, 0
+    -- the engine's whole answer is compared too: it has the item counts no screen draws
+    local engine = require('core/progress_engine')
+    local evaluate, answer = engine.evaluate, nil
+    engine.evaluate = function(...) answer = evaluate(...) return answer end
+    for seed = 1, FILTER_SEEDS do
+        math.randomseed(seed)
+        local status, lines, word = {}, {}, 0
+        for area, list in pairs(ids) do
+            status[area] = {items = {}}
+            for i, id in ipairs(list) do status[area].items[i] = {id = id, status = ({'not_started', 'active', 'completed'})[rnd(3)]} end
+        end
+        for _ = 1, 200 do
+            local x = every[rnd(#every)]
+            if x.t == 'mission' then
+                local v = x.eq or x.min or x.max or 0
+                local l = lines[x.line] or {completed = {}}
+                l.current, l.completed[v] = v, true
+                lines[x.line] = l
+            end
+        end
+        for n = 0, 7 do word = word + rnd(0, 15) * 16 ^ n end
+        package.loaded['core/progress'] = nil
+        local PF = require('core/progress')
+        PF.init({is_loaded = function() return true end, get_area_status = function(cat, area) return status[cat .. '|' .. area] or {items = {}} end,
+                 get_mission_read = function() return lines, word end}, function() end)     -- no name: nothing is written
+        PF.on_log()
+        local flags
+        for t = 0, 7 do
+            flags = {}
+            for i = 1, 64 do flags[i] = string.char(rnd(0, 255)) end
+            flags = ('\0'):rep(4) .. table.concat(flags) .. ('\0'):rep(64) .. string.char(t, 0) .. '\0\0'
+            PF.on_0x055(flags)
+        end
+        local obs = PF._obs()
+        for _, key in ipairs(keys) do
+            for i = #obs, 1, -1 do obs[i] = nil end
+            local function see(x)
+                local o = observed(x)
+                if not o then return end
+                o.time = #obs + 1
+                types[o.t] = types[o.t] + 1
+                table.insert(obs, o)
+            end
+            local mine = own[key]
+            for _ = 1, 60 do
+                if rnd(2) == 1 then see(every[rnd(#every)]) elseif #obs < 2 * #mine then see(mine[rnd(#mine)]) end
+            end
+            local got = {}
+            for i, on in ipairs({true, false}) do
+                PF.FILTER = on
+                PF.on_0x055(flags)              -- the same key items again: only drops the kept summaries
+                got[i] = dump({PF.for_page(key), PF.summary(key) or 'none', answer})
+            end
+            PF.FILTER = true
+            compared = compared + 1
+            if got[1] ~= got[2] then different[#different + 1] = key .. ' (seed ' .. seed .. ')' end
+            if got[1]:find('shown=next', 1, true) then moved = moved + 1 end
+        end
+    end
+    engine.evaluate = evaluate
+    check(compared == FILTER_SEEDS * #keys, 'filter: every mapping compared')
+    check(#different == 0, ('filter: %d of %d read differently without the observations no matcher names: %s'):format(#different, compared,
+        table.concat(different, ', ', 1, math.min(5, #different))))
+    check(moved > compared / 10, 'filter: the states move the steps (' .. moved .. ' of ' .. compared .. ' with a next step)')
+    for _, t in ipairs({'ki', 'item', 'event', 'zonein', 'chat'}) do check((types[t] or 0) > 0, 'filter: the states have ' .. t .. ' observations') end
+    print(('  filter: %d compared, %d with a next step, %d different'):format(compared, moved, #different))
+end
+
 ---------------------------------------------------------------------------
 -- --selftest: one fault per check, each must be caught
 ---------------------------------------------------------------------------
@@ -968,6 +1079,7 @@ if SELFTEST then
     print(('test_steps --selftest: %d passed, %d failed'):format(pass, fail))
 else
     gate()
+    filter_gate()
     print(('test_steps: %d passed, %d failed'):format(pass, fail))
 end
 os.exit(fail == 0 and 0 or 1)
