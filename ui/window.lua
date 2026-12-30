@@ -230,6 +230,9 @@ function W:flush()
         self.chrome_b, self.drag_h = b, drag_h or 40
         local vw_old = self.vp and (self.vp.x1 - self.vp.x0)
         self.vp = (not self.collapsed) and vp or nil
+        -- the line of keys has its own room under the content for as long as an input is held (not only while it shows: the content
+        -- would move each time the mouse and the keys took turns)
+        if self.vp and self.pad_held then self.vp.y1 = math.min(self.vp.y1, self.h - kit.HINT_H) end
         if self.vp and vw_old ~= (self.vp.x1 - self.vp.x0) then
             -- a new width: the content is laid out again, unless a resize laid it out less than W.RESIZE_S ago (W:tick does it then)
             if self.resize and self.resize.hold then self.content_wait = true else d.content = true end
@@ -315,7 +318,8 @@ function W:flush()
             kit.grip(b, self.w, self.h, self.resize ~= nil, self.hover and self.hover.resize ~= nil)
             if self.pad_mode and self.pad_hint then
                 local hint = W.hint_now(self.pad_hint, self.cursor ~= nil or self.picture ~= nil)
-                b:text(20, self.h - 18, kit.C.faint, W.fit_hint(hint, self.w - 64))
+                b:rect(20, self.h - 34, self.w - 20, self.h - 33, kit.C.rule)
+                kit.hints(b, 20, self.h - 26, W.fit_hint(hint, self.w - 64))
             end
         end
         if self.pad_mode and self.cursor then self:pad_draw(b) end
@@ -724,19 +728,19 @@ local function top_inset(self)
 end
 W.top_inset = top_inset
 
--- The hint line at a width: its parts are separated by two spaces ("A Open  B Back  LB RB Section  LT RT Page  L3+R3 Done").
--- Too wide, it drops parts from the second-last backwards, so the first (Open) and the last (how to give the input back) stay;
--- only when those two alone do not fit is the text cut.
+-- The hint line ("A Open  B Back  LB RB Section  LT RT Page  L3+R3 Done": parts separated by two spaces, a part's last word what
+-- its keys do) as {{key, label}, ..} for kit.hints, at a width. Too wide, it drops parts from the second-last backwards, so the
+-- first (Open) and the last (how to give the input back) stay; when those two do not fit, the last alone.
 function W.fit_hint(s, width)
-    if ops.text_w(s) <= width then return s end
     local parts = {}
-    for p in (s .. '  '):gmatch('(.-)  ') do if p ~= '' then parts[#parts + 1] = p end end
-    while #parts > 2 do
-        table.remove(parts, #parts - 1)
-        local t = table.concat(parts, '  ')
-        if ops.text_w(t) <= width then return t end
+    for p in (s .. '  '):gmatch('(.-)  ') do
+        local key, label = p:match('^(.*) (%S+)$')
+        if key then parts[#parts + 1] = {key, label} end
     end
-    return ops.fit(table.concat(parts, '  '), width)
+    while #parts > 1 and kit.hints_w(parts) > width do
+        table.remove(parts, math.max(1, #parts - 1))
+    end
+    return parts
 end
 
 -- The hint line for what Confirm can do now: with nothing under the cursor (and no enlarged picture to close) its first part,
@@ -856,13 +860,14 @@ function W:pad_leave(who, other_hint)
         self:pad_hint_for(other_hint)
         return self:flush()
     end
+    if not self.pad_held then return end
     self.pad_held = false
     if self.pad_mode then
         self.pad_mode = false
         if self.hover == self.cursor then self.hover = nil end
-        self.dirty.chrome, self.dirty.overlay = true, true
-        self:flush()
     end
+    self.dirty.chrome, self.dirty.overlay = true, true          -- the content takes the hint line's room back
+    self:flush()
 end
 
 -- scroll so a body target is in view, with W.PAD_MARGIN of room (a target taller than the view: its top)

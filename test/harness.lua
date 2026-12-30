@@ -446,4 +446,13 @@ function H.feed_roe(env)
     for _, p in ipairs(H.roe_fixture()) do env.fire('incoming chunk', p[1], p[2]) end
 end
 
+-- The text a layer draws, its pieces joined by a space: the line of keys is a plate and a label for each part.
+function H.words(layer)
+    local out = {}
+    for line in ((layer and layer.text or '') .. '\n'):gmatch('(.-)\n') do
+        if line:match('^[TF]\t') then out[#out + 1] = line:match('([^\t]*)$') end
+    end
+    return table.concat(out, ' ')
+end
+
 return H

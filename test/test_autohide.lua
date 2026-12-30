@@ -350,7 +350,7 @@ do
     take_pad(env)
     check('HIDE-10: the chord shows the window and takes the pad', win.visible and N.layers[1] ~= nil and N.pad_holding
         and win.pad_mode)
-    check('HIDE-10: the hint line is back', N.layers[3] and N.layers[3].text:find('L3+R3 Done', 1, true) ~= nil)
+    check('HIDE-10: the hint line is back', N.layers[3] and H.words(N.layers[3]):find('L3+R3 Done', 1, true) ~= nil)
     check('HIDE-10: the cursor is on a card', win.cursor and win.cursor.id == 'card', win.cursor and win.cursor.id)
     tap(env, B.right)
     tap(env, B.a)

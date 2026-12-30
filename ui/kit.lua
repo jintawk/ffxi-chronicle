@@ -341,6 +341,30 @@ function kit.grip_hits(b, W, H)
     b:hit({x0 = W - 22, y0 = H - 22, x1 = W + 3, y1 = H + 3, resize = 'xy'})
 end
 
+-- The line of keys at the bottom: each key on a dark plate with a gold edge, what it does in grey after it. parts: {{key, label}, ..}.
+-- kit.HINT_H: the room the line takes at the window's bottom, its rule included
+kit.HINT_H = 38
+local KEY_BG, KEY_EDGE = {0, 0, 0, 180}, alpha(C.gold, 115)
+local KEY_PAD, KEY_GAP, HINT_GAP = 5, 6, 18
+function kit.hints_w(parts)
+    local w = 0
+    for i, p in ipairs(parts) do
+        w = w + (i > 1 and HINT_GAP or 0) + text_w(p[1]) + 2 * KEY_PAD + KEY_GAP + text_w(p[2])
+    end
+    return w
+end
+function kit.hints(b, x, y, parts)
+    for _, p in ipairs(parts) do
+        local kw = text_w(p[1]) + 2 * KEY_PAD
+        b:rect(x, y, x + kw, y + 18, KEY_BG)
+        kit.frame(b, x, y, x + kw, y + 18, KEY_EDGE)
+        b:text(x + KEY_PAD, y + 1, C.gold, p[1])
+        x = x + kw + KEY_GAP
+        b:text(x, y + 1, C.dim, p[2])
+        x = x + text_w(p[2]) + HINT_GAP
+    end
+end
+
 -- a section heading in the title font with a rule to the right edge (the page's level-2 heading)
 function kit.heading(b, x, y, w, text, px)
     px = px or 11

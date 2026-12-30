@@ -131,7 +131,7 @@ do
     check('lifecycle: buttons do nothing before the chord', app.view.name == 'home' and not N.pad_holding)
     take(env)
     check('lifecycle: the chord takes the pad', N.pad_holding and win.pad_mode and win.pad_held)
-    check('lifecycle: a hint line', N.layers[3] and N.layers[3].text:find('L3+R3 Done', 1, true) ~= nil)
+    check('lifecycle: a hint line', N.layers[3] and H.words(N.layers[3]):find('L3+R3 Done', 1, true) ~= nil)
     local cur = win.cursor
     check('cursor: on the first card', cur and cur.id == 'card', cur and cur.id)
     local first = cur
@@ -179,7 +179,7 @@ do
     tap(env, B.b)
     check('cancel at the root: the pad goes back', not N.pad_holding and not win.pad_mode)
     check('cancel at the root: the window stays', win.visible)
-    check('given back: no hint line', not N.layers[3].text:find('L3+R3 Done', 1, true))
+    check('given back: no hint line', not H.words(N.layers[3]):find('L3+R3 Done', 1, true))
     -- the chord again takes it, and gives it back
     take(env)
     check('chord: taken again', N.pad_holding)
@@ -252,7 +252,7 @@ do
     local env, win, app = shown()
     local N = env.N
     local navm = require('ui/nav')
-    local function hint() return N.layers[3] and N.layers[3].text or '' end
+    local function hint() return H.words(N.layers[3]) end
     env.frame()
     take(env)
     tap(env, B.a)                                                     -- the first card: its area list
@@ -463,7 +463,7 @@ do
     local env, win, app = shown({fake = {pad_config = {key = 'test', padmode = '1,0,1,1,0,1', padsin = table.concat(sin, ',')}}})
     env.frame()
     take(env)
-    check('swap: hint names B', env.N.layers[3].text:find('B Open', 1, true) ~= nil)
+    check('swap: hint names B', H.words(env.N.layers[3]):find('B Open', 1, true) ~= nil)
     tap(env, B.b)
     check('swap: B opens', app.view.name == 'area', app.view.name)
     tap(env, B.a)
@@ -490,12 +490,33 @@ do
     local env = shown()
     local W, ops = require('ui/window'), require('ui/ops')
     local hint = 'A Open  B Back  LB RB Section  LT RT Page  L3+R3 Done'
-    local narrow = ops.text_w('A Open  B Back  L3+R3 Done') + 2
-    local t = W.fit_hint(hint, narrow)
-    check('f1: a narrow window keeps how to give the pad back', t:find('L3+R3 Done', 1, true) ~= nil and t:find('A Open', 1, true) == 1, t)
-    check('f1: and drops the middle parts first', not t:find('Page', 1, true) and not t:find('Section', 1, true), t)
-    check('f1: a wide window keeps it all', W.fit_hint(hint, 2000) == hint)
-    check('f1: never wider than asked', ops.text_w(W.fit_hint(hint, 60)) <= 60)
+    local kit = require('ui/kit')
+    local function said(parts)
+        local t = {}
+        for _, p in ipairs(parts) do t[#t + 1] = p[1] .. ' ' .. p[2] end
+        return table.concat(t, '  ')
+    end
+    local narrow = kit.hints_w({{'A', 'Open'}, {'B', 'Back'}, {'L3+R3', 'Done'}}) + 2
+    local t = said(W.fit_hint(hint, narrow))
+    check('f1: a narrow window keeps Open, Back and how to give the pad back', t == 'A Open  B Back  L3+R3 Done', t)
+    check('f1: a wide window keeps it all', said(W.fit_hint(hint, 2000)) == hint)
+    check('f1: too narrow for two, the last alone', said(W.fit_hint(hint, 60)) == 'L3+R3 Done', said(W.fit_hint(hint, 60)))
+    check('f1: a key of two words is one plate', W.fit_hint(hint, 2000)[3][1] == 'LB RB')
+
+    -- the line of keys has its own room: the content ends above its rule while an input is held, and gets the room back
+    do
+        local e2, w2 = shown()
+        e2.frame()
+        local y1 = w2.vp.y1
+        take(e2)
+        local text = e2.N.layers[3].text
+        check('hint: the content ends above the line of keys', w2.vp.y1 == w2.h - kit.HINT_H and w2.vp.y1 < y1, w2.vp.y1)
+        check('hint: a gold key and a grey label', text:find('\tE3C36F[^\n]*\tA\n') ~= nil and text:find('\t96A0B2[^\n]*\tOpen') ~= nil, text)
+        w2:pad_to_mouse() w2:flush()
+        check('hint: the mouse takes over, the content stays where it is', w2.vp.y1 == w2.h - kit.HINT_H)
+        w2:pad_leave('pad')
+        check('hint: given back, the room is the content\'s again', w2.vp.y1 == y1, w2.vp.y1)
+    end
 
     -- a link of three words is three hits with one span: one frame round all three, not three frames
     local function frames(hits, cur, sticky)

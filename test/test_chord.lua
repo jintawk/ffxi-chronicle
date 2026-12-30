@@ -165,7 +165,7 @@ do
     check('CHORD-5: L3 + R3 no longer takes the pad', not N.pad_holding)
     chord(env, B.lb, B.rb)
     check('CHORD-5: LB + RB takes it', N.pad_holding and win.pad_mode)
-    check('CHORD-7: the hint names the chord', N.layers[3].text:find('LB+RB Done', 1, true) ~= nil)
+    check('CHORD-7: the hint names the chord', H.words(N.layers[3]):find('LB+RB Done', 1, true) ~= nil)
     check('CHORD-7: the first take names the chord in chat', chat_has(env, 'controller: LB+RB gives it back to the game'))
     local tab = app.settings.active_tab
     tap(env, B.rb)
@@ -185,7 +185,7 @@ do
     -- changed while held: the hint follows at once
     chord(env, B.lb, B.rb)
     env.cmd('pad', 'chord', 'back+start')
-    check('CHORD-7: a chord changed while held: the hint follows', N.layers[3].text:find('Back+Start Done', 1, true) ~= nil)
+    check('CHORD-7: a chord changed while held: the hint follows', H.words(N.layers[3]):find('Back+Start Done', 1, true) ~= nil)
     check('CHORD-6: and the hook follows', N.chord == B.back + B.start)
     chord(env, B.back, B.start)
     check('CHORD-5: Back + Start gives it back', not N.pad_holding)
@@ -200,7 +200,7 @@ do
     env.frame()
     check('CHORD-4: a setting that is no chord falls back to L3 + R3', N.chord == B.l3 + B.r3, N.chord)
     chord(env, B.l3, B.r3)
-    check('CHORD-4: and L3 + R3 takes the pad', N.pad_holding and N.layers[3].text:find('L3+R3 Done', 1, true) ~= nil)
+    check('CHORD-4: and L3 + R3 takes the pad', N.pad_holding and H.words(N.layers[3]):find('L3+R3 Done', 1, true) ~= nil)
     chord(env, B.l3, B.r3)
 end
 
@@ -344,7 +344,7 @@ do
     press(env, 0)
     check('CHORD-15: the new chord\'s buttons do not act on their release', app.view.name == view
         and app.settings.active_tab == tab and N.pad_holding)
-    check('CHORD-15: the hint names the new chord', N.layers[3].text:find('LB+RB Done', 1, true) ~= nil)
+    check('CHORD-15: the hint names the new chord', H.words(N.layers[3]):find('LB+RB Done', 1, true) ~= nil)
     chord(env, B.lb, B.rb)
     check('CHORD-15: the new chord gives it back', not N.pad_holding)
 end
